@@ -8,3 +8,25 @@ cases:
     adaptation:
       files: adaptations/rml-io/RMLSTC0006a
       reason: "the case names $CONNECTIONDSN, $USERNAME and $PASSWORD but no database; resource.sql seeds MySQL with Friends.csv"
+      issue: https://github.com/kg-construct/rml-io/issues/147
+  RMLTTC0004a:
+    adaptation:
+      outputs: [default.nq, dump1.jsonld]
+      reason: "metadata.csv gives application/n-quads as the format of dump1.jsonld; without it, the file is read by its extension"
+  RMLTTC0004b:
+    adaptation:
+      outputs: [default.nq, dump1.n3]
+      reason: "metadata.csv gives application/n-quads as the format of dump1.n3; without it, the file is read by its extension"
+  RMLTTC0004e:
+    adaptation:
+      outputs: [default.nq, dump1.rdfjson]
+      files: adaptations/rml-io/RMLTTC0004e
+      reason: "metadata.csv gives application/n-quads as the format of dump1.rdfjson; without it, the file is read by its extension. The integer values of dump1.rdfjson are JSON numbers, which RDF/JSON does not allow; the adapted file writes them as strings"
+  RMLTTC0004f:
+    adaptation:
+      outputs: [default.nq, dump1.rdfxml]
+      reason: "metadata.csv gives application/n-quads as the format of dump1.rdfxml; without it, the file is read by its extension"
+  RMLTTC0004g:
+    adaptation:
+      outputs: [default.nq, dump1.ttl]
+      reason: "metadata.csv gives application/n-quads as the format of dump1.ttl; without it, the file is read by its extension"

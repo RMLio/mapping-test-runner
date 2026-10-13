@@ -6,3 +6,25 @@ cases:
   RMLIOREGTC0009a: {stream: {topic: topic, messages: student.json}}
   RMLIOREGTC0010a: {stream: {topic: topic, messages: student.json}}
   RMLIOREGTC0011a: {deferred: "live DBpedia endpoint, whose answers change (L6)"}
+  RMLIOREGTC0005d:
+    adaptation:
+      error: false
+      outputs: [output.nq]
+      files: adaptations/rml-io-registry/RMLIOREGTC0005d
+      reason: "the NULL case of MySQL's RMLIOREGTC0004c (same mapping and data), flagged as an error case and without its output; its title belongs to RMLIOREGTC0005c"
+      issue: https://github.com/kg-construct/rml-io-registry/issues/68
+  RMLIOREGTC0006d:
+    adaptation:
+      error: false
+      outputs: [output.nq]
+      files: adaptations/rml-io-registry/RMLIOREGTC0006d
+      reason: "the NULL case of MySQL's RMLIOREGTC0004c (same mapping and data), flagged as an error case and without its output; its title belongs to RMLIOREGTC0006c"
+      issue: https://github.com/kg-construct/rml-io-registry/issues/68
+  RMLIOREGTC0005e:
+    adaptation:
+      files: adaptations/rml-io-registry/RMLIOREGTC0005e
+      reason: "resource.sql is MySQL's (USE test, test.Person), which PostgreSQL rejects before the engine runs; the adapted seed is its PostgreSQL form"
+  RMLIOREGTC0006h:
+    adaptation:
+      files: adaptations/rml-io-registry/RMLIOREGTC0006h
+      reason: "the SQL Server case names MySQL's driver and credentials, so its SQL Server seed goes to MySQL; the adapted mapping names SQL Server's, as RMLIOREGTC0006g does"

@@ -78,6 +78,17 @@ class RdfFilesTest {
     }
 
     @Test
+    void aUtf16FileIsReadByItsByteOrderMark() throws IOException {
+        String text = "<http://example.com/s> <http://example.com/p> \"Zoë\" .\n";
+        Path little = dir.resolve("le.nq");
+        Files.write(little, ("﻿" + text).getBytes(StandardCharsets.UTF_16LE));
+        Path big = dir.resolve("be.nq");
+        Files.write(big, text.getBytes(StandardCharsets.UTF_16)); // big endian, with a byte order mark
+        assertSameAs(text, little, null);
+        assertSameAs(text, big, null);
+    }
+
+    @Test
     void anUnknownSyntaxIsAnError() throws IOException {
         Path file = write("output.dat", NQUADS);
         RdfParseException e = assertThrows(RdfParseException.class, () -> RdfFiles.load(file, null));

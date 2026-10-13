@@ -129,7 +129,9 @@ over a folder of that name.
 Choices per corpus (the overlays say what upstream lacks; everything else is derived):
 
 - `rml-io` `RMLSTC0006a` names `$CONNECTIONDSN`, `$USERNAME` and `$PASSWORD` but no database and no `resource.sql`. Its adaptation adds a `resource.sql` that loads its `Friends.csv` into MySQL (`id` and `age` as `INTEGER`, so `age` maps to `xsd:integer` as the expected output says), and the overlay requires `mysql`. The engine infers the driver from the DSN.
-- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed (`student.json` as one message on `topic`) for the stream harness.
+- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed (`student.json` as one message on `topic`) for the stream harness. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output.
+- `rml-io` `RMLTTC0004a`, `b`, `e`, `f` and `g` expect a JSON-LD, N3, RDF/JSON, RDF/XML or Turtle target, but `metadata.csv` gives `application/n-quads` as its format; their adaptations list the outputs without a format, so the files are read by their extension. `rml-io-registry` `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL, and `RMLIOREGTC0006h` names MySQL's driver for its SQL Server seed; their adaptations replace the seed and the mapping.
+- An adaptation names its upstream issue (`issue`) once it is filed, and is deleted once the pin moves past the fix.
 - The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLSTC0009a` and `RMLIOREGTC0006c` are error cases that also name an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
 - `report-module` is the `module_id` of the implementation report's `modules.csv` for the five suites listed there, else `null`.
 
@@ -194,7 +196,7 @@ Rationale and details:
 
 `DatasetComparator` compares two Jena `DatasetGraph`s; `RdfFiles` produces them.
 
-**Reading.** A file is read by its media type when that is an RDF syntax, else by its extension. `.gz`, `.zip`, `.tar.gz` (`.tgz`) and `.tar.xz` are unpacked first, and each entry is a document of its own, so blank nodes of different entries stay apart. An unknown syntax, a syntax error or a damaged archive (any `IOException` while unpacking) is an `RdfParseException`: only that case is `failed` in a run, and `compare-output` exits with status 2. An empty or blank document is an empty dataset in every syntax. Blank node labels are not kept and nothing is skolemised. Relative IRIs resolve against `urn:x-mtr:base:`; syntax warnings are ignored and errors fail the read.
+**Reading.** A file is read by its media type when that is an RDF syntax, else by its extension. `.gz`, `.zip`, `.tar.gz` (`.tgz`) and `.tar.xz` are unpacked first, and each entry is a document of its own, so blank nodes of different entries stay apart. An unknown syntax, a syntax error or a damaged archive (any `IOException` while unpacking) is an `RdfParseException`: only that case is `failed` in a run, and `compare-output` exits with status 2. A document is UTF-8, unless it starts with a UTF-16 byte order mark (rml-io's `RMLTTC0005b` expects a UTF-16 target). An empty or blank document is an empty dataset in every syntax. Blank node labels are not kept and nothing is skolemised. Relative IRIs resolve against `urn:x-mtr:base:`; syntax warnings are ignored and errors fail the read.
 
 **Comparing.** The datasets are isomorphic when:
 
@@ -262,7 +264,7 @@ changed the case.
 commit, report module), the `--case` patterns of a partial run, and per case: outcome, expected status, notes, verdict,
 adapted, deferred, engine duration, message, duplicate count, diff and extra files.
 
-- **`report --md`** (`MarkdownReport`): passed out of total per module (the `specification` column), then the cases that did not pass with their notes (the expectation notes, the reason of a skip, `adapted`, `regression`), then the unexpected passes and the adapted cases. It is the text of a coverage document.
+- **`report --md`** (`MarkdownReport`): passed out of total per corpus, then the cases that did not pass with their notes (the expectation notes, the reason of a skip, `adapted`, `regression`), then the unexpected passes and the adapted cases. It is the text of a coverage document.
 - **`report --junit`** (`JUnitReport`): one test suite per corpus. A passing case is a plain test case. A failure that its expectation lists is reported as skipped with the note, so the counts of GitLab match reality. A regression is a failure (an `error` outcome is an error), an unexpected pass is a failure, skips and inapplicable cases are skipped. Invalid XML characters in messages are dropped.
 - **`diff a b --md`** (`ReportDiff`): the cases whose outcome changed, matched by corpus and id, with the cases only one report has. It is the coverage diff for a merge request description.
 - **`compare a b`**: the same comparison, as an exit status: 0 when every case has the same outcome in both reports (two variants of an engine, for an optimizer rule switched on and off), 1 otherwise.
@@ -293,6 +295,14 @@ key. The project artifact is the shaded jar, so the file on Maven Central, `mapp
 `pom.xml`, rewrites the `<version>…</version>` line of the Maven snippet in `README.md` (which therefore holds exactly one
 such line), runs `changefrog` to turn `## Unreleased` into the version section, commits, pushes and tags `v<version>`
 (a `testrelease-*` version gets a tag with that bare name), and then sets the next patch as `-SNAPSHOT` in a second commit.
+
+`changefrog` also adds a link line for the new version at the end of `CHANGELOG.md`. It copies the first link line it
+finds there and rewrites a compare URL (`…/compare/vA...vB`) into `…/compare/v<previous>...v<version>`; any other URL is
+copied unchanged. It fails with `Cannot read properties of undefined (reading 'split')` when there is no link line yet,
+which is why the section and link of 0.1.0 were written by hand. 0.1.0 links to its release page, so after the next
+release correct the new line to `https://github.com/RMLio/mapping-test-runner/compare/v0.1.0...v<version>`; from then
+on `changefrog` keeps the links right.
+
 A pushed tag runs the `Maven Central Deployment` job of the shared CI template, which runs
 `mvn clean deploy -P release -DskipTests=true`.
 

@@ -9,7 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Renders a report as markdown: passed out of total per module, then the cases that did not pass. */
+/** Renders a report as markdown: passed out of total per corpus, then the cases that did not pass. */
 public final class MarkdownReport {
     private static final int SHORT_COMMIT = 7;
 
@@ -31,20 +31,20 @@ public final class MarkdownReport {
                 + (c.source() == null ? "" : " (" + c.source().repo() + " @ " + shortCommit(c.source().commit()) + ")")));
         out.append(corpora.isEmpty() ? "no corpus" : String.join(", ", corpora)).append(".\n\n");
 
-        Map<String, List<CaseResult>> modules = new LinkedHashMap<>();
+        Map<String, List<CaseResult>> byCorpus = new LinkedHashMap<>();
         for (CaseResult c : report.cases()) {
-            modules.computeIfAbsent(module(c), k -> new ArrayList<>()).add(c);
+            byCorpus.computeIfAbsent(c.corpus(), k -> new ArrayList<>()).add(c);
         }
-        out.append("| Module | Passed | Total |\n|---|---:|---:|\n");
-        modules.forEach((module, cases) -> out.append("| ").append(cell(module)).append(" | ").append(passed(cases))
+        out.append("| Corpus | Passed | Total |\n|---|---:|---:|\n");
+        byCorpus.forEach((corpus, cases) -> out.append("| ").append(cell(corpus)).append(" | ").append(passed(cases))
                 .append(" | ").append(cases.size()).append(" |\n"));
         out.append("| **All** | ").append(report.count(Outcome.PASSED)).append(" | ").append(report.cases().size())
                 .append(" |\n");
 
-        modules.forEach((module, cases) -> {
+        byCorpus.forEach((corpus, cases) -> {
             List<CaseResult> notPassed = cases.stream().filter(c -> c.outcome() != Outcome.PASSED).toList();
             if (!notPassed.isEmpty()) {
-                out.append("\n## ").append(module).append("\n\n| Case | Outcome | Notes |\n|---|---|---|\n");
+                out.append("\n## ").append(corpus).append("\n\n| Case | Outcome | Notes |\n|---|---|---|\n");
                 notPassed.forEach(c -> out.append("| ").append(cell(c.id())).append(" | ").append(c.outcome().value())
                         .append(" | ").append(cell(notes(c))).append(" |\n"));
             }
@@ -58,10 +58,6 @@ public final class MarkdownReport {
             out.append("\nAdapted cases: ").append(String.join(", ", adapted)).append("\n");
         }
         return out.toString();
-    }
-
-    private static String module(CaseResult c) {
-        return c.module().isBlank() ? c.corpus() : c.module();
     }
 
     private static long passed(List<CaseResult> cases) {

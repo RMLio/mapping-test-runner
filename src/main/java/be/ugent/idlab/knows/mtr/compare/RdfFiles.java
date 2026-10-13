@@ -27,7 +27,8 @@ import org.apache.jena.sparql.core.DatasetGraphFactory;
 /**
  * Reads RDF files into datasets. A file is read by the syntax of its media type, else of its extension;
  * {@code .gz}, {@code .zip}, {@code .tar.gz} and {@code .tar.xz} files are unpacked first, and each entry is
- * read as a document of its own. Blank node labels are not kept, and values are not canonicalised.
+ * read as a document of its own, in UTF-8 or, after a UTF-16 byte order mark, UTF-16. Blank node labels are not
+ * kept, and values are not canonicalised.
  */
 public final class RdfFiles {
     private static final String BASE = "urn:x-mtr:base:";
@@ -131,7 +132,8 @@ public final class RdfFiles {
         private DatasetGraph dataset;
         private long statements;
 
-        void add(String documentName, String mediaType, byte[] content) {
+        void add(String documentName, String mediaType, byte[] bytes) {
+            byte[] content = toUtf8(bytes);
             DatasetGraph parsed = DatasetGraphFactory.create();
             if (!isBlank(content)) {
                 Lang lang = RdfFormats.forMediaType(mediaType);
@@ -164,6 +166,20 @@ public final class RdfFiles {
             }
             return true;
         }
+    }
+
+    /** Re-encodes a document that starts with a UTF-16 byte order mark as UTF-8; other documents are UTF-8 already. */
+    private static byte[] toUtf8(byte[] content) {
+        if (content.length < 2) {
+            return content;
+        }
+        int first = content[0] & 0xFF;
+        int second = content[1] & 0xFF;
+        if ((first == 0xFF && second == 0xFE) || (first == 0xFE && second == 0xFF)) {
+            // the UTF-16 decoder reads the byte order from the mark and drops it
+            return new String(content, StandardCharsets.UTF_16).getBytes(StandardCharsets.UTF_8);
+        }
+        return content;
     }
 
     /** Parses a document into the dataset and returns the number of statements read. */

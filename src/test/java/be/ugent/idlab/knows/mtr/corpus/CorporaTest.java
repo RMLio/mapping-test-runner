@@ -87,8 +87,19 @@ class CorporaTest {
             assertEquals("test-cases", overlay.source().path());
             assertEquals(tmp.resolve(name + "@" + overlay.source().commit()),
                     Corpora.folder(name, overlay.source(), tmp));
+            overlay.cases().forEach((id, entry) -> {
+                Adaptation adaptation = entry.adaptation();
+                if (adaptation == null) {
+                    return;
+                }
+                if (adaptation.files() != null) {
+                    assertTrue(Files.isDirectory(adaptation.files()), id);
+                    for (String output : adaptation.outputs() == null ? List.<String>of() : adaptation.outputs()) {
+                        assertTrue(Files.isRegularFile(adaptation.files().resolve(output)), id + " " + output);
+                    }
+                }
+            });
         }
-        assertTrue(Files.isRegularFile(Corpora.overlay("rml-io").resolveSibling("adaptations/rml-io/RMLSTC0006a/resource.sql")));
         assertThrows(MtrException.class, () -> Corpora.overlay("rml-nothing"));
     }
 

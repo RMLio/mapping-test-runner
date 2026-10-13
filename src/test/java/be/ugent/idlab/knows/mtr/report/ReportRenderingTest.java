@@ -23,18 +23,18 @@ import org.w3c.dom.NodeList;
 
 class ReportRenderingTest {
 
-    static CaseResult result(String id, String module, Outcome outcome, Expectation.Status expected, String notes,
+    static CaseResult result(String id, String corpus, Outcome outcome, Expectation.Status expected, String notes,
             Verdict verdict, String message) {
-        return new CaseResult("rml-core", id, module, outcome, expected, notes, verdict, false, false, 1500, message, 0,
+        return new CaseResult(corpus, id, "", outcome, expected, notes, verdict, false, false, 1500, message, 0,
                 "", List.of());
     }
 
     static CaseResult passed(String id) {
-        return result(id, "core", Outcome.PASSED, Expectation.Status.PASSED, "", Verdict.MET, "");
+        return result(id, "rml-core", Outcome.PASSED, Expectation.Status.PASSED, "", Verdict.MET, "");
     }
 
     static CaseResult regression(String id, Outcome outcome, String message) {
-        return result(id, "core", outcome, Expectation.Status.PASSED, "", Verdict.REGRESSION, message);
+        return result(id, "rml-core", outcome, Expectation.Status.PASSED, "", Verdict.REGRESSION, message);
     }
 
     static Report report(String variant, List<CaseResult> cases) {
@@ -46,30 +46,30 @@ class ReportRenderingTest {
     static Report sample() {
         CaseResult adapted = new CaseResult("rml-core", "ADAPTED-1", "core", Outcome.PASSED, Expectation.Status.PASSED,
                 "", Verdict.MET, true, false, 10, "", 0, "", List.of());
-        CaseResult deferred = new CaseResult("rml-core", "DEFERRED-1", "io", Outcome.SKIPPED, Expectation.Status.PASSED,
+        CaseResult deferred = new CaseResult("rml-io", "DEFERRED-1", "io", Outcome.SKIPPED, Expectation.Status.PASSED,
                 "", Verdict.MET, false, true, 0, "deferred: live endpoint", 0, "", List.of());
         return report(null, List.of(
                 passed("PASS-1"), passed("PASS-2"), adapted,
                 regression("FAIL-1", Outcome.FAILED, "output differs"),
-                result("FAIL-KNOWN", "core", Outcome.FAILED, Expectation.Status.FAILED, "awaiting rml-core#72",
+                result("FAIL-KNOWN", "rml-core", Outcome.FAILED, Expectation.Status.FAILED, "awaiting rml-core#72",
                         Verdict.MET, ""),
                 regression("ERR-1", Outcome.ERROR, "exit status 1:\nboom <&> \"quoted\" \u0001"),
-                result("UNEXPECTED-1", "core", Outcome.PASSED, Expectation.Status.FAILED, "thought to fail",
+                result("UNEXPECTED-1", "rml-core", Outcome.PASSED, Expectation.Status.FAILED, "thought to fail",
                         Verdict.UNEXPECTED_PASS, ""),
                 deferred,
-                result("SKIP-1", "io", Outcome.SKIPPED, Expectation.Status.PASSED, "", Verdict.MET,
+                result("SKIP-1", "rml-io", Outcome.SKIPPED, Expectation.Status.PASSED, "", Verdict.MET,
                         "requirement unavailable: mysql"),
-                result("OUT-1", "io", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "MQTT deferred",
+                result("OUT-1", "rml-io", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "MQTT deferred",
                         Verdict.MET, "inapplicable")));
     }
 
     @Test
-    void markdownListsPassedOutOfTotalPerModuleThenTheCasesThatDidNotPass() {
+    void markdownListsPassedOutOfTotalPerCorpusThenTheCasesThatDidNotPass() {
         String markdown = MarkdownReport.render(sample());
         assertTrue(markdown.startsWith("# weaver 0.4.0\n"), markdown);
         assertTrue(markdown.contains("rml-core (https://github.com/kg-construct/rml-core @ 82ab28d)"), markdown);
-        assertTrue(markdown.contains("| core | 4 | 7 |\n| io | 0 | 3 |\n| **All** | 4 | 10 |\n"), markdown);
-        assertTrue(markdown.contains("## core\n\n| Case | Outcome | Notes |\n|---|---|---|\n"
+        assertTrue(markdown.contains("| rml-core | 4 | 7 |\n| rml-io | 0 | 3 |\n| **All** | 4 | 10 |\n"), markdown);
+        assertTrue(markdown.contains("## rml-core\n\n| Case | Outcome | Notes |\n|---|---|---|\n"
                 + "| FAIL-1 | failed | regression |\n"
                 + "| FAIL-KNOWN | failed | awaiting rml-core#72 |\n"
                 + "| ERR-1 | error | regression |\n"), markdown);
@@ -82,7 +82,7 @@ class ReportRenderingTest {
 
     @Test
     void markdownNamesTheVariantAndEscapesTableCells() {
-        Report report = report("optimizer-off", List.of(result("A|B", "core", Outcome.FAILED, Expectation.Status.FAILED,
+        Report report = report("optimizer-off", List.of(result("A|B", "rml-core", Outcome.FAILED, Expectation.Status.FAILED,
                 "line one\nline two | pipe", Verdict.MET, "")));
         String markdown = MarkdownReport.render(report);
         assertTrue(markdown.startsWith("# weaver 0.4.0 (variant optimizer-off)\n"), markdown);
@@ -150,12 +150,12 @@ class ReportRenderingTest {
         Report report = new Report("0.1.0", new Report.EngineInfo("weaver", "0.4.0", null), sample().corpora(),
                 List.of(), List.of(
                         passed("B-PASS"),
-                        result("A-FAIL", "core", Outcome.FAILED, Expectation.Status.FAILED, "awaiting, rml-core#72",
+                        result("A-FAIL", "rml-core", Outcome.FAILED, Expectation.Status.FAILED, "awaiting, rml-core#72",
                                 Verdict.MET, ""),
                         regression("C-ERR", Outcome.ERROR, "x"),
                         regression("D-NOERR", Outcome.NO_ERROR, "x"),
                         regression("E-TIME", Outcome.TIMEOUT, "x"),
-                        result("F-OUT", "core", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "out of scope",
+                        result("F-OUT", "rml-core", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "out of scope",
                                 Verdict.MET, ""),
                         new CaseResult("rml-core", "G-DEFERRED", "core", Outcome.SKIPPED, Expectation.Status.PASSED, "",
                                 Verdict.MET, false, true, 0, "deferred: x", 0, "", List.of())));
