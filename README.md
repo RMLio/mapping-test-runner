@@ -5,14 +5,16 @@ A conformance test runner for RML mapping engines. It runs an engine's command l
 the output as an RDF dataset, and renders the result as markdown, JUnit XML or the CSV of the
 [RML implementation report](https://w3id.org/kg-construct/rml-implementation-report).
 
-- The engine is a black box: a YAML file describes its command line.
+- The engine is a black box: a YAML file describes its command line. [engines/](engines) has the files for MappingWeaver and rmlmapper.
+- The seven kg-construct suites are built in, each pinned at a commit, and fetched on first use.
+- Cases that need a database get one in Docker, seeded from the case's `resource.sql`.
 - Output is compared by dataset isomorphism: graphs by name, one blank node mapping across all graphs, literals as terms.
 - Known failures live in a CSV file next to the engine. A run fails on any change from that file, in either direction.
 - `mtr compare-output` compares any two RDF files with the same rules.
 
 ## Build and run
 
-Java 17 or later and Maven are required.
+Java 21 or later and Maven are required.
 
     mvn verify
 
@@ -24,7 +26,7 @@ Released versions are on Maven Central. The jar of a release is
 `https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/$MTR_VERSION/mapping-test-runner-$MTR_VERSION.jar`:
 
     curl -fLO https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/$MTR_VERSION/mapping-test-runner-$MTR_VERSION.jar
-    java -jar mapping-test-runner-$MTR_VERSION.jar run --engine engine.yaml --corpus test-cases
+    java -jar mapping-test-runner-$MTR_VERSION.jar run --engine engines/rmlmapper.yaml --set jar=rmlmapper.jar --corpus rml-core
 
 The Maven coordinates of the runner are:
 
@@ -41,9 +43,11 @@ The Maven coordinates of the runner are:
 The examples write `mtr` for `java -jar mapping-test-runner-<version>.jar`.
 
 ```sh
-mtr run --engine engine.yaml --corpus test-cases [--overlay corpus.yaml] [--case 'RMLTC00*'] \
-        [--variant name] [--set jar=engine.jar] [--expectations expected-results.csv] \
-        [--unexpected-pass fail|warn] [--jobs 4] [--timeout 120s] [--out report.json] [--run-dir mtr-run]
+mtr fetch [rml-core ...] [--cache dir]
+mtr run --engine engine.yaml --corpus rml-core,rml-io | --corpus test-cases [--overlay corpus.yaml] \
+        [--case 'RMLTC00*'] [--variant name] [--set jar=engine.jar] [--expectations expected-results.csv] \
+        [--unexpected-pass fail|warn] [--jobs 4] [--timeout 120s] [--offline] [--cache dir] \
+        [--out report.json] [--run-dir mtr-run]
 mtr report report.json --md | --junit
 mtr diff before.json after.json --md
 mtr compare a.json b.json
@@ -53,6 +57,7 @@ mtr export report.json
 
 | Command | What it does | Exit status |
 |---|---|---|
+| `fetch` | Downloads the [built-in corpora](#corpora) (all, or the ones named) into the cache. | 0; 2 when a corpus cannot be fetched |
 | `run` | Runs the engine on the cases of a corpus folder and writes `report.json`. | 0: every case meets its expectation; 1: a regression, or an unexpected pass (unless `--unexpected-pass warn`); 2: a usage or infrastructure error |
 | `report` | Renders a report as markdown (passed out of total per module, then the cases that did not pass with their notes) or as JUnit XML. | 0 |
 | `diff` | Lists the cases whose outcome changed between two reports, as markdown for a merge request description. | 0 |
@@ -62,11 +67,12 @@ mtr export report.json
 
 `run` options:
 
-- `--corpus <dir>`: a folder with the case folders and a `metadata.csv`. `--overlay <file.yaml>` adds the [overlay](#overlay).
-- `--case <glob>`: runs only the cases whose id matches (`*` and `?`); repeat the option or separate patterns with commas. A pattern that matches no case is an error. A partial run cannot be exported.
+- `--corpus <name|dir>`: a [built-in corpus](#corpora), fetched when it is not in the cache yet, or a folder with the case folders and a `metadata.csv`; repeat the option or separate corpora with commas. `--overlay <file.yaml>` adds the [overlay](#overlay) to a single corpus folder. A folder named like a built-in corpus is written with a path, such as `./rml-core`.
+- `--case <glob>`: runs only the cases whose id matches (`*` and `?`); repeat the option or separate patterns with commas. A pattern that matches no case of any corpus is an error. A partial run cannot be exported.
 - `--jobs <n>`: the number of cases that run at the same time (default 1).
 - `--timeout <n>[ms|s|m]`: the time the engine gets per case, a positive number (default 120 s).
 - `--variant`, `--set`: see [the engine file](#engine-file).
+- `--offline`: skips the cases that need the internet, and fetches no corpus. `--cache <dir>`: the cache of the built-in corpora (default `$MTR_CACHE`, else `~/.cache/mapping-test-runner`).
 - `--out`: the report file (default `report.json`). `--run-dir`: where each case gets its folder (default `mtr-run`).
 
 Each case gets `<run-dir>/<case id>/` with `work/` (the working copy the engine runs in), `out/` (the default output) and
@@ -81,17 +87,18 @@ A corpus is a folder of case folders plus a `metadata.csv` in the kg-construct f
 Per case, the runner:
 
 1. copies the case folder into a fresh working directory, leaving out the expected output files, and applies the case's adaptation files;
-2. runs the engine in that directory with the mapping, the base IRI (`base_iri` column, else the overlay default, else `http://example.com/`), the path for the default output and the timeout;
-3. collects the default output: a file, or a folder whose regular files are concatenated recursively in sorted order (as MappingWeaver writes with `toFile -o out`), without hidden and marker files such as `_SUCCESS` or `.part-0.crc`; and every expected logical target from the working directory, at its relative path;
-4. judges the outcome.
+2. prepares the [services](#services) the case requires, and fills in their placeholders in the working copy of the mapping;
+3. runs the engine in that directory with the mapping, the base IRI (`base_iri` column, else the overlay default, else `http://example.com/`), the path for the default output and the timeout;
+4. collects the default output: a file, or a folder whose regular files are concatenated recursively in sorted order (as MappingWeaver writes with `toFile -o out`), without hidden and marker files such as `_SUCCESS` or `.part-0.crc`; and every expected logical target from the working directory, at its relative path;
+5. judges the outcome.
 
 A case id is its folder name: letters, digits, `_`, `-` and `.` (not as the first character).
 `default.*` and `output.*` are the default output of a case; any other expected file is a logical target. A case marked
 `error=true` expects the engine to fail. A leftover `.inprogress` or `.pending` part file is an `error`, never output.
 Files that the engine writes beyond the expected ones are listed in the report.
 
-A case that needs a service (the overlay's `requires`), that is `deferred`, or that is a `stream` case is skipped for now,
-with a reason: `requirement unavailable: <service>` or `deferred: <reason>`.
+A case whose service is unavailable, that is `deferred`, or that is a `stream` case is skipped with a reason, such as
+`requirement unavailable: mysql (Docker is not available)` or `deferred: <reason>`.
 
 ### Outcomes
 
@@ -102,10 +109,52 @@ with a reason: `requirement unavailable: <service>` or `deferred: <reason>`.
 | `error` | Not an error case, and the engine failed or crashed (or left an incomplete part file). | `failed` |
 | `no-error` | An error case where the engine completed. | `failed` |
 | `timeout` | The engine did not finish in time. | `failed` |
-| `skipped` | A requirement is unavailable, or the overlay defers the case. | not exported |
+| `skipped` | A service is unavailable, or the overlay defers the case. | not exported |
 | `inapplicable` | Out of scope, as the expectations file declares; the case is not run. | `inapplicable` |
 
 An error case passes when the engine reports a failure within the timeout, whatever it wrote. Empty output is not an error.
+
+## Corpora
+
+| Corpus | Suite | In the implementation report |
+|---|---|---|
+| `rml-core` | [kg-construct/rml-core](https://github.com/kg-construct/rml-core) | RML-Core |
+| `rml-io` | [kg-construct/rml-io](https://github.com/kg-construct/rml-io) | RML-IO |
+| `rml-io-registry` | [kg-construct/rml-io-registry](https://github.com/kg-construct/rml-io-registry) | no |
+| `rml-fnml` | [kg-construct/rml-fnml](https://github.com/kg-construct/rml-fnml) | RML-FNML |
+| `rml-cc` | [kg-construct/rml-cc](https://github.com/kg-construct/rml-cc) | RML-CC |
+| `rml-lv` | [kg-construct/rml-lv](https://github.com/kg-construct/rml-lv) | RML-LV |
+| `rml-star` | [kg-construct/rml-star](https://github.com/kg-construct/rml-star) | no |
+
+Each built-in corpus is an [overlay](#overlay) in the runner's jar whose `source` pins the suite at a commit, so a runner
+version pins its corpora. `mtr fetch` downloads the suite's archive at that commit and keeps its `test-cases` folder in
+the cache as `<cache>/<repository>@<commit>`; `mtr run` does the same for a corpus that is not there yet. A CI job keeps
+the cache between pipelines with `MTR_CACHE` set to a folder inside the project.
+
+## Services
+
+The services a case requires are derived from its mapping, and the overlay adds what cannot be derived (`requires`):
+
+| Service | Derived from | Provided by |
+|---|---|---|
+| `mysql`, `postgresql`, `sqlserver` | the `d2rq:jdbcDriver` or `d2rq:jdbcDSN` of a D2RQ source | a container in Docker, started at the first case that needs it |
+| `internet` | an `http(s)` URL in a DCAT, Web of Things, CSVW or SPARQL access description | the network; `--offline` skips these cases |
+| `kafka`, `mqtt`, `websocket` | the scheme of a Web of Things target | not yet: these cases are skipped |
+
+A database serves one case at a time. Before each case it is recreated empty and seeded from the case's
+`resource.sql`, and `CONNECTIONDSN` (also written `$CONNECTIONDSN`), `$USERNAME` and `$PASSWORD` in the working copy of
+the mapping become its JDBC URL and credentials. The databases have the names and credentials that the upstream
+mappings use:
+
+| Service | Image | Database | User | Password |
+|---|---|---|---|---|
+| `mysql` | `mysql:8.4` | `test` | `root` | empty |
+| `postgresql` | `postgres:17` | `test` | `postgres` | any (trust authentication) |
+| `sqlserver` | `mcr.microsoft.com/mssql/server:2022-latest` | `TestDB` | `sa` | `YourSTRONG!Passw0rd;` |
+
+Running the `sqlserver` cases accepts the [SQL Server Developer license](https://go.microsoft.com/fwlink/?linkid=857698)
+for the container. A seed script that fails makes the case `failed` with the database's message. Without Docker the
+database cases are skipped.
 
 ## Engine file
 
@@ -122,8 +171,8 @@ variants:                                                # argument lists insert
   optimizer-off: [--optimizer, R5=off]
 ```
 
-- Placeholders: `{mapping_file}`, `{output_file}`, `{serialization}` (`nquads`, or `ntriples` for a case that expects N-Triples) and `{base_iri}`, plus the names under `vars`. Quote an argument that contains a placeholder, since YAML reads `{` as the start of a mapping.
-- `--set jar=target/engine.jar` overrides a variable; a name that `vars` does not define is an error.
+- Placeholders: `{mapping_file}`, `{output_file}`, `{serialization}` (`nquads`, or `ntriples` for a case that expects N-Triples) and `{base_iri}`, plus the names under `vars`. Quote an argument that contains a placeholder, since YAML reads `{` as the start of a mapping. A literal `version` can use the names under `vars`, such as `version: "{release}"`.
+- `--set jar=target/engine.jar` overrides a variable; a name that `vars` does not define is an error. The engine runs in the working copy of each case, so a value that names an existing file or folder relative to the current directory is made absolute.
 - `--variant optimizer-off` selects a variant. The argument `"{variant}"` stands alone and is replaced by the variant's arguments, or by nothing when no variant is selected. The report records the variant.
 - Exit status 0 is a completed run, any other status a failure; the message of a failure is the tail of stderr. A run that exceeds the timeout is killed.
 - An engine must exit non-zero on every failure, and leave complete files.
@@ -138,7 +187,7 @@ source: {repo: https://github.com/kg-construct/rml-io-registry, commit: 3fc5e764
 report-module: null                  # the module name in the implementation report, or null
 defaults: {base-iri: "http://example.com/"}
 cases:
-  RMLIOREGTC0004a: {requires: [mysql]}          # mysql, postgresql, sqlserver, kafka, websocket, mqtt, internet
+  RMLSTC0006a: {requires: [mysql]}              # added to the derived services: mysql, postgresql, sqlserver, kafka, websocket, mqtt, internet
   RMLIOREGTC0009a: {requires: [kafka], stream: {topic: topic, messages: student.json, split: json-array}}
   RMLIOREGTC0011a: {deferred: "live DBpedia endpoint"}
   RMLIOREGTC0006c:
@@ -150,7 +199,7 @@ cases:
       issue: https://github.com/kg-construct/rml-io-registry/issues/1
 ```
 
-- `source` and `stream` are read and kept; later versions of the runner use them to fetch corpora and to run stream cases.
+- `source` pins the suite of a [built-in corpus](#corpora). `stream` is read and kept; a later version of the runner uses it to run stream cases.
 - An adapted case is marked in the report. An adaptation needs a `reason` and at least one of `error`, `outputs` and `files`.
 
 ## Expectations

@@ -41,7 +41,7 @@ default:
 
 Tests:
   stage: unittests
-  image: maven:3-eclipse-temurin-17
+  image: maven:3-eclipse-temurin-21
   script:
     - 'mvn $MAVEN_CLI_OPTS verify'
   except:

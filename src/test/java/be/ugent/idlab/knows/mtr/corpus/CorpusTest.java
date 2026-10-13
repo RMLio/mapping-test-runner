@@ -149,7 +149,7 @@ class CorpusTest {
         assertEquals(new Source("https://github.com/kg-construct/rml-io-registry", "3fc5e764", "test-cases"),
                 corpus.source());
         assertNull(corpus.reportModule());
-        assertEquals(List.of("mysql", "internet"), corpus.cases().get(0).requires());
+        assertEquals(List.of("internet", "mysql"), corpus.cases().get(0).requires(), "sorted by name");
         assertEquals(new StreamFeed("topic", List.of("student.json"), "json-array"), corpus.cases().get(1).stream());
         assertEquals("live DBpedia endpoint (L6)", corpus.cases().get(2).deferred());
     }
@@ -223,16 +223,53 @@ class CorpusTest {
                 Fixture.row("RMLTC0002a", "core", "m", List.of(), false),
                 Fixture.row("RMLSTC0001a", "core", "m", List.of(), false));
         Corpus corpus = Corpus.load(dir, null);
-        assertEquals(4, corpus.select(List.of()).size());
-        assertEquals(List.of("RMLTC0001a", "RMLTC0001b", "RMLTC0002a"),
-                corpus.select(List.of("RMLTC*")).stream().map(Case::id).toList());
-        assertEquals(List.of("RMLTC0001a", "RMLTC0001b"),
-                corpus.select(List.of("RMLTC0001?")).stream().map(Case::id).toList());
-        assertEquals(List.of("RMLTC0001b", "RMLSTC0001a"),
-                corpus.select(List.of("RMLSTC0001a", "*1b")).stream().map(Case::id).toList(),
+        assertEquals(4, select(corpus, List.of()).size());
+        assertEquals(List.of("RMLTC0001a", "RMLTC0001b", "RMLTC0002a"), select(corpus, List.of("RMLTC*")));
+        assertEquals(List.of("RMLTC0001a", "RMLTC0001b"), select(corpus, List.of("RMLTC0001?")));
+        assertEquals(List.of("RMLTC0001b", "RMLSTC0001a"), select(corpus, List.of("RMLSTC0001a", "*1b")),
                 "several patterns select in corpus order");
-        assertThrows(MtrException.class, () -> corpus.select(List.of("RMLXX*")));
-        assertThrows(MtrException.class, () -> corpus.select(List.of("RMLTC0001a.")), "a dot in a glob is a literal dot");
+        assertThrows(MtrException.class, () -> select(corpus, List.of("RMLXX*")));
+        assertThrows(MtrException.class, () -> select(corpus, List.of("RMLTC0001a.")), "a dot in a glob is a literal dot");
+    }
+
+    private static List<String> select(Corpus corpus, List<String> patterns) {
+        return Corpus.select(List.of(corpus), patterns).get(corpus).stream().map(Case::id).toList();
+    }
+
+    @Test
+    void aPatternNeedsToMatchInOneOfSeveralCorpora() throws IOException {
+        Corpus first = Corpus.load(metadata(Fixture.row("RMLTC0001a", "core", "m", List.of(), false)), null);
+        Path otherDir = tmp.resolve("other");
+        Fixture.write(otherDir.resolve("metadata.csv"), Fixture.HEADER + "\n"
+                + Fixture.row("RMLIOTC0001a", "io", "m", List.of(), false) + "\n");
+        Corpus second = Corpus.load(otherDir, null);
+        var selected = Corpus.select(List.of(first, second), List.of("RMLTC*"));
+        assertEquals(1, selected.get(first).size());
+        assertEquals(List.of(), selected.get(second));
+        assertThrows(MtrException.class, () -> Corpus.select(List.of(first, second), List.of("RMLTC*", "NONE*")));
+    }
+
+    @Test
+    void requirementsAreDerivedFromTheMappingAndAddedToTheOverlay() throws IOException {
+        Path dir = metadata(Fixture.row("A", "io", "mapping.ttl", List.of(), false),
+                Fixture.row("B", "io", "mapping.ttl", List.of(), false));
+        Fixture.write(dir.resolve("A/mapping.ttl"), """
+                @prefix d2rq: <http://www.wiwiss.fu-berlin.de/suhl/bizer/D2RQ/0.1#> .
+                <#DB> d2rq:jdbcDSN "CONNECTIONDSN"; d2rq:jdbcDriver "org.postgresql.Driver" .
+                """);
+        Fixture.write(dir.resolve("B/mapping.ttl"), "this is not Turtle");
+        Fixture.write(tmp.resolve("adapted/B/mapping.ttl"), """
+                @prefix dcat: <http://www.w3.org/ns/dcat#> .
+                <#S> dcat:downloadURL <https://example.org/data.json> .
+                """);
+        Corpus corpus = Corpus.load(dir, overlay("""
+                name: n
+                cases:
+                  A: {requires: [mysql]}
+                  B: {adaptation: {reason: r, files: adapted/B}}
+                """));
+        assertEquals(List.of("mysql", "postgresql"), corpus.cases().get(0).requires());
+        assertEquals(List.of("internet"), corpus.cases().get(1).requires(), "derived from the adapted mapping");
     }
 
     @Test

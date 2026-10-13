@@ -108,12 +108,30 @@ class CommandAdapterTest {
                 "name: n\nversion: 1\nvars: {jar: null}\ncommand: [e, \"{jar}\"]\n",
                 "name: n\nversion: 1\ncommand: [e]\nshell: true\n",
                 "name: n\nversion: 1\ncommand: [e]\ncommand: [f]\n",
+                "name: n\nversion: \"{mapping_file}\"\ncommand: [e]\n",
                 "- not a mapping\n")) {
             Path file = engineFile(yaml);
             assertThrows(MtrException.class, () -> CommandAdapter.load(file, Map.of()), yaml);
         }
         Path file = engineFile("name: n\nversion: 1\nvars: {jar: a}\ncommand: [e, \"{jar}\"]\n");
         assertThrows(MtrException.class, () -> CommandAdapter.load(file, Map.of("jarr", "b")));
+    }
+
+    @Test
+    void aSetValueThatIsARelativePathBecomesAbsolute() throws IOException {
+        Path file = engineFile("name: n\nversion: \"{jar}|{memory}\"\nvars: {jar: null, memory: null}\ncommand: [e]\n");
+        CommandAdapter adapter = CommandAdapter.load(file, Map.of("jar", "pom.xml", "memory", "1g"));
+        assertEquals(Path.of("pom.xml").toAbsolutePath() + "|1g", adapter.version(),
+                "the engine runs in the case's working copy, where pom.xml is no file");
+        assertEquals("|1g", CommandAdapter.load(file, Map.of("jar", "", "memory", "1g")).version(),
+                "an empty value is no path to the current directory");
+    }
+
+    @Test
+    void aLiteralVersionTakesTheNamedValues() throws IOException {
+        Path file = engineFile("name: n\nversion: \"{release}\"\nvars: {release: \"8.1.0\"}\ncommand: [e]\n");
+        assertEquals("8.1.0", CommandAdapter.load(file, Map.of()).version());
+        assertEquals("8.0.0", CommandAdapter.load(file, Map.of("release", "8.0.0")).version());
     }
 
     private CommandAdapter fake() throws IOException {

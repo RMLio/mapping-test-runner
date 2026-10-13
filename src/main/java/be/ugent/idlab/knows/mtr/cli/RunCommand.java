@@ -3,6 +3,7 @@ package be.ugent.idlab.knows.mtr.cli;
 import be.ugent.idlab.knows.mtr.MtrException;
 import be.ugent.idlab.knows.mtr.Version;
 import be.ugent.idlab.knows.mtr.corpus.Case;
+import be.ugent.idlab.knows.mtr.corpus.Corpora;
 import be.ugent.idlab.knows.mtr.corpus.Corpus;
 import be.ugent.idlab.knows.mtr.engine.CommandAdapter;
 import be.ugent.idlab.knows.mtr.run.CaseResult;
@@ -13,13 +14,16 @@ import be.ugent.idlab.knows.mtr.run.Report;
 import be.ugent.idlab.knows.mtr.run.ReportFiles;
 import be.ugent.idlab.knows.mtr.run.Runner;
 import be.ugent.idlab.knows.mtr.run.Verdict;
+import be.ugent.idlab.knows.mtr.service.Services;
 import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
@@ -44,12 +48,20 @@ public final class RunCommand implements Callable<Integer> {
             description = "The command adapter of the engine.")
     private Path engine;
 
-    @Option(names = "--corpus", required = true, paramLabel = "<dir>",
-            description = "A folder with the case folders and metadata.csv.")
-    private Path corpus;
+    @Option(names = "--corpus", required = true, split = ",", paramLabel = "<name|dir>",
+            description = "A built-in corpus (fetched into the cache when missing), or a folder with the case folders"
+                    + " and metadata.csv; repeatable.")
+    private List<String> corpusArgs = new ArrayList<>();
 
-    @Option(names = "--overlay", paramLabel = "<file.yaml>", description = "The overlay of the corpus.")
+    @Option(names = "--overlay", paramLabel = "<file.yaml>", description = "The overlay of a corpus folder.")
     private Path overlay;
+
+    @Option(names = "--cache", paramLabel = "<dir>",
+            description = "The cache of the built-in corpora (default: $MTR_CACHE, else ~/.cache/mapping-test-runner).")
+    private Path cache;
+
+    @Option(names = "--offline", description = "Skip the cases that need the internet, and fetch no corpus.")
+    private boolean offline;
 
     @Option(names = "--case", split = ",", paramLabel = "<glob>",
             description = "Run only the cases whose id matches (* and ?); repeatable.")
@@ -98,33 +110,64 @@ public final class RunCommand implements Callable<Integer> {
 
         CommandAdapter adapter = CommandAdapter.load(engine, variables);
         adapter.requireVariant(variant);
-        Corpus loaded = Corpus.load(corpus, overlay);
-        List<Case> selected = loaded.select(caseFilter);
-        loaded.check(selected);
+        List<Corpus> corpora = loadCorpora();
+        Map<Corpus, List<Case>> selected = Corpus.select(corpora, caseFilter);
+        selected.forEach(Corpus::check);
         Expectations known = expectations == null ? Expectations.none() : Expectations.read(expectations);
         for (String id : known.ids()) {
-            if (loaded.cases().stream().noneMatch(c -> c.id().equals(id))) {
-                stderr.println("warning: the expectations list " + id + ", which is not a case of " + loaded.name());
+            if (corpora.stream().flatMap(c -> c.cases().stream()).noneMatch(c -> c.id().equals(id))) {
+                stderr.println("warning: the expectations list " + id + ", which is not a case of "
+                        + String.join(", ", corpora.stream().map(Corpus::name).toList()));
             }
         }
 
+        int total = selected.values().stream().mapToInt(List::size).sum();
         AtomicInteger done = new AtomicInteger();
-        Runner runner = new Runner(new CaseRunner(adapter, runDir, limit, variant, known), jobs);
-        List<CaseResult> results = runner.run(loaded.name(), selected, result -> {
-            synchronized (stderr) {
-                stderr.println("[" + done.incrementAndGet() + "/" + selected.size() + "] " + result.id() + " "
-                        + result.outcome().value()
-                        + (result.verdict() == Verdict.MET ? "" : " (" + result.verdict().value() + ")"));
-                stderr.flush();
-            }
-        });
+        List<CaseResult> results = new ArrayList<>();
+        try (Services services = Services.standard(offline)) {
+            Runner runner = new Runner(new CaseRunner(adapter, runDir, limit, variant, known, services), jobs);
+            selected.forEach((loaded, cases) -> results.addAll(runner.run(loaded.name(), cases, result -> {
+                synchronized (stderr) {
+                    stderr.println("[" + done.incrementAndGet() + "/" + total + "] " + result.id() + " "
+                            + result.outcome().value()
+                            + (result.verdict() == Verdict.MET ? "" : " (" + result.verdict().value() + ")"));
+                    stderr.flush();
+                }
+            })));
+        }
 
         Report report = new Report(Version.get(),
                 new Report.EngineInfo(adapter.name(), adapter.version(), variant),
-                List.of(new Report.CorpusInfo(loaded.name(), loaded.source(), loaded.reportModule())),
+                corpora.stream().map(c -> new Report.CorpusInfo(c.name(), c.source(), c.reportModule())).toList(),
                 caseFilter, results);
         ReportFiles.write(report, out);
         return summarize(report, stdout, failOnUnexpectedPass);
+    }
+
+    /** Loads each --corpus: a built-in name, else a folder (with --overlay when it is the only corpus). */
+    private List<Corpus> loadCorpora() {
+        if (overlay != null && (corpusArgs.size() != 1 || Corpora.isBuiltIn(corpusArgs.get(0)))) {
+            throw new MtrException("--overlay applies to a single corpus folder; a built-in corpus has its own");
+        }
+        Path cacheDir = cache == null ? Corpora.defaultCache() : cache;
+        List<Corpus> corpora = new ArrayList<>();
+        for (String arg : corpusArgs) {
+            corpora.add(Corpora.isBuiltIn(arg) ? Corpora.load(arg, cacheDir, offline)
+                    : Corpus.load(Path.of(arg), overlay));
+        }
+        if (corpora.stream().map(Corpus::name).distinct().count() < corpora.size()) {
+            throw new MtrException("--corpus names the same corpus twice");
+        }
+        // A case id names its run folder and its line in the expectations, so it is unique across the corpora.
+        Set<String> ids = new HashSet<>();
+        for (Corpus loaded : corpora) {
+            for (Case c : loaded.cases()) {
+                if (!ids.add(c.id())) {
+                    throw new MtrException("case " + c.id() + " of " + loaded.name() + " is also in another corpus");
+                }
+            }
+        }
+        return corpora;
     }
 
     private int summarize(Report report, PrintWriter stdout, boolean failOnUnexpectedPass) {

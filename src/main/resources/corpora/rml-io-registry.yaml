@@ -1,0 +1,8 @@
+# rml-io-registry at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
+name: rml-io-registry
+source: {repo: https://github.com/kg-construct/rml-io-registry, commit: 3fc5e764491ac153841cdad8ab58547d390dfff5, path: test-cases}
+report-module: null
+cases:
+  RMLIOREGTC0009a: {stream: {topic: topic, messages: student.json}}
+  RMLIOREGTC0010a: {stream: {topic: topic, messages: student.json}}
+  RMLIOREGTC0011a: {deferred: "live DBpedia endpoint, whose answers change (L6)"}

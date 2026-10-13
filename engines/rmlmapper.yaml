@@ -1,0 +1,11 @@
+# rmlmapper (https://github.com/RMLio/rmlmapper-java): mtr run --engine engines/rmlmapper.yaml --set jar=<rmlmapper jar>
+# rmlmapper prints no version, so the file names the release it is used with; --set version=... overrides it.
+name: rmlmapper
+version: "{version}"
+vars:
+  jar: null
+  version: "8.1.0"
+command: [java, -jar, "{jar}", -m, "{mapping_file}", -o, "{output_file}", -s, "{serialization}", -b, "{base_iri}",
+          "{variant}"]
+variants:
+  strict: [--strict]

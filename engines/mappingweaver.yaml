@@ -1,0 +1,7 @@
+# MappingWeaver (https://github.com/RMLio/MappingWeaver-java): mtr run --engine engines/mappingweaver.yaml --set jar=<MappingWeaver jar>
+# toFile -o writes a folder of part files, which the runner joins. The output is N-Quads, also for N-Triples cases.
+name: mappingweaver
+version: {command: [java, -jar, "{jar}", --version]}
+vars:
+  jar: null
+command: [java, -jar, "{jar}", -m, "{mapping_file}", -i, "{base_iri}", toFile, -o, "{output_file}", "{variant}"]

@@ -20,7 +20,8 @@ import java.util.List;
  * <li>{@code marker <name>}: writes a file that holds no RDF (such as {@code _SUCCESS}) into the default output folder;</li>
  * <li>{@code pid <file>}: writes the process id to a file;</li>
  * <li>{@code print <text>} and {@code warn <text>}: write a line to stdout or stderr;</li>
- * <li>{@code sleep <ms>}: sleeps.</li>
+ * <li>{@code sleep <ms>}: sleeps;</li>
+ * <li>a line that starts with {@code #} is a comment.</li>
  * </ul>
  *
  * The option {@code --fail-all} (a variant) makes the engine fail before it reads the mapping.
@@ -46,6 +47,9 @@ public final class FakeEngine {
         }
         for (String line : Files.readAllLines(mapping)) {
             String[] words = line.trim().split(" ", 3);
+            if (words[0].startsWith("#")) {
+                continue;
+            }
             switch (words[0]) {
                 case "default" -> {
                     Files.createDirectories(output.getParent());

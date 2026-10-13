@@ -1,0 +1,4 @@
+# rml-cc at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
+name: rml-cc
+source: {repo: https://github.com/kg-construct/rml-cc, commit: d97fddf0f769f352d256a96b93544f3dfd192ffc, path: test-cases}
+report-module: RML-CC

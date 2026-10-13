@@ -32,14 +32,18 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <maven.compiler.release>17</maven.compiler.release>
-        <jena.version>5.6.0</jena.version>
+        <maven.compiler.release>21</maven.compiler.release>
+        <jena.version>6.2.0</jena.version>
         <jackson.version>2.22.3</jackson.version>
         <picocli.version>4.7.7</picocli.version>
         <commons-compress.version>1.28.0</commons-compress.version>
         <xz.version>1.12</xz.version>
         <commons-csv.version>1.14.1</commons-csv.version>
         <slf4j.version>2.0.17</slf4j.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
+        <mysql.version>26.7.0</mysql.version>
+        <postgresql.version>42.7.14</postgresql.version>
+        <mssql.version>13.6.0.jre11</mssql.version>
         <junit.version>5.14.4</junit.version>
     </properties>
 
@@ -49,6 +53,13 @@
                 <groupId>com.fasterxml.jackson</groupId>
                 <artifactId>jackson-bom</artifactId>
                 <version>${jackson.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.testcontainers</groupId>
+                <artifactId>testcontainers-bom</artifactId>
+                <version>${testcontainers.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -101,6 +112,34 @@
             <artifactId>slf4j-simple</artifactId>
             <version>${slf4j.version}</version>
         </dependency>
+        <!-- The databases that cases require, started in Docker, and their JDBC drivers for seeding. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mssqlserver</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <version>${mysql.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.microsoft.sqlserver</groupId>
+            <artifactId>mssql-jdbc</artifactId>
+            <version>${mssql.version}</version>
+        </dependency>
 
         <dependency>
             <groupId>org.junit.jupiter</groupId>
@@ -111,9 +150,20 @@
 
     <build>
         <resources>
+            <!-- Only the version file is filtered; the corpora are copied as they are. -->
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <includes>
+                    <include>mtr.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>mtr.properties</exclude>
+                </excludes>
             </resource>
         </resources>
         <plugins>

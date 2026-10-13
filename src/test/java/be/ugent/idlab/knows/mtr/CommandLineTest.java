@@ -12,6 +12,7 @@ import be.ugent.idlab.knows.mtr.run.Report;
 import be.ugent.idlab.knows.mtr.run.ReportFiles;
 import be.ugent.idlab.knows.mtr.run.Verdict;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -130,6 +131,19 @@ class CommandLineTest {
                 List.of(new Report.CorpusInfo("rml-core", null, "core")), List.of("A*"),
                 List.of(result("A", Outcome.PASSED))), partial);
         assertEquals(2, Fixture.mtr("export", partial.toString()).status());
+    }
+
+    @Test
+    void fetchKeepsACachedCorpusAndRejectsAnUnknownOne() throws IOException {
+        Path cache = tmp.resolve("cache");
+        Files.createDirectories(cache.resolve("rml-core@82ab28d46803ba66a83c133f1db371a60116f84d"));
+        Run cached = Fixture.mtr("fetch", "--cache", cache.toString(), "rml-core");
+        assertEquals(0, cached.status(), cached.err());
+        assertTrue(cached.out().startsWith("rml-core 82ab28d46803ba66a83c133f1db371a60116f84d cached: "), cached.out());
+        Run unknown = Fixture.mtr("fetch", "--cache", cache.toString(), "rml-core", "rml-nothing");
+        assertEquals(2, unknown.status());
+        assertTrue(unknown.err().contains("unknown corpus 'rml-nothing'"), unknown.err());
+        assertEquals("", unknown.out(), "the names are checked before anything is fetched");
     }
 
     @Test

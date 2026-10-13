@@ -4,6 +4,7 @@ import be.ugent.idlab.knows.mtr.cli.CompareCommand;
 import be.ugent.idlab.knows.mtr.cli.CompareOutputCommand;
 import be.ugent.idlab.knows.mtr.cli.DiffCommand;
 import be.ugent.idlab.knows.mtr.cli.ExportCommand;
+import be.ugent.idlab.knows.mtr.cli.FetchCommand;
 import be.ugent.idlab.knows.mtr.cli.ReportCommand;
 import be.ugent.idlab.knows.mtr.cli.RunCommand;
 import java.io.PrintWriter;
@@ -16,8 +17,8 @@ import picocli.CommandLine.Spec;
 /** The {@code mtr} command line: a conformance test runner for RML mapping engines. */
 @Command(name = "mtr", mixinStandardHelpOptions = true, versionProvider = Main.VersionProvider.class,
         description = "Runs RML mapping engines on conformance cases and judges their output as RDF datasets.",
-        subcommands = {RunCommand.class, ReportCommand.class, DiffCommand.class, CompareCommand.class,
-            CompareOutputCommand.class, ExportCommand.class})
+        subcommands = {FetchCommand.class, RunCommand.class, ReportCommand.class, DiffCommand.class,
+            CompareCommand.class, CompareOutputCommand.class, ExportCommand.class})
 public final class Main implements Runnable {
     /** The exit status of a usage or infrastructure error. */
     public static final int EXIT_ERROR = 2;

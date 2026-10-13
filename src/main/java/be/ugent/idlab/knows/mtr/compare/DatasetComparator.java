@@ -79,7 +79,7 @@ public final class DatasetComparator {
     }
 
     private static boolean hasBlank(Node node) {
-        if (node.isNodeTriple()) {
+        if (node.isTripleTerm()) {
             Triple triple = node.getTriple();
             return hasBlank(triple.getSubject()) || hasBlank(triple.getPredicate()) || hasBlank(triple.getObject());
         }
@@ -104,7 +104,7 @@ public final class DatasetComparator {
 
     /** Replaces a triple term that contains a blank node by a blank node described by extra tuples. */
     private static Node encode(Node node, List<Tuple<Node>> tuples, Map<Triple, Node> encodedTerms) {
-        if (!node.isNodeTriple() || !hasBlank(node)) {
+        if (!node.isTripleTerm() || !hasBlank(node)) {
             return node;
         }
         Triple triple = node.getTriple();
@@ -201,7 +201,7 @@ public final class DatasetComparator {
         if (node.isBlank()) {
             return "_:" + blankLabel.apply(node);
         }
-        if (node.isNodeTriple()) {
+        if (node.isTripleTerm()) {
             Triple t = node.getTriple();
             return "<<( " + term(t.getSubject(), blankLabel) + " " + term(t.getPredicate(), blankLabel)
                     + " " + term(t.getObject(), blankLabel) + " )>>";

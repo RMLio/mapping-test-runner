@@ -10,6 +10,8 @@ Written for a CS student who wants to understand mapping-test-runner as code.
   - [Agent request contract (for AI agents/LLMs)](#agent-request-contract-for-ai-agentsllms)
   - [Architecture and package layout](#architecture-and-package-layout)
   - [Build and test](#build-and-test)
+  - [Corpora](#corpora)
+  - [Services](#services)
   - [Running a case](#running-a-case)
   - [Output comparison](#output-comparison)
   - [Outcomes and expectations](#outcomes-and-expectations)
@@ -19,7 +21,7 @@ Written for a CS student who wants to understand mapping-test-runner as code.
 
 ## Preface
 
-mapping-test-runner (`be.ugent.idlab.knows:mapping-test-runner`, command `mtr`) is a Java 17 command line tool that
+mapping-test-runner (`be.ugent.idlab.knows:mapping-test-runner`, command `mtr`) is a Java 21 command line tool that
 checks RML mapping engines for conformance. It runs an engine's own command line on test cases in the kg-construct
 format (a folder per case, a `metadata.csv` with the case list), judges the output as an RDF dataset, and renders the
 result for people (markdown), for GitLab (JUnit XML) and for the RML implementation report (CSV).
@@ -35,6 +37,8 @@ Where things live:
 - `CHANGELOG.md`: Keep a Changelog format, Semantic Versioning.
 - `pom.xml`: the Maven build; the `release` profile publishes the runnable jar to Maven Central.
 - `src/main/java/be/ugent/idlab/knows/mtr/`: the source.
+- `src/main/resources/corpora/`: the built-in corpora, an overlay per kg-construct suite, and their adaptation files.
+- `engines/`: the engine files of MappingWeaver and rmlmapper.
 - `src/test/java/be/ugent/idlab/knows/mtr/`: JUnit 5 tests, with a fake engine (`FakeEngine`) and corpus builders (`Fixture`).
 - `spotbugs-exclude.xml`: the SpotBugs patterns that are accepted, with the reason.
 - `.gitlab-ci.yml`: GitLab CI (CHANGELOG check, Javadoc check, tests, Maven Central deploy).
@@ -78,18 +82,19 @@ All source is under `be.ugent.idlab.knows.mtr`. A run flows from `corpus` throug
 | Package | Role |
 | --- | --- |
 | (root) | `Main` (the picocli root command `mtr`, exit status 2 for `MtrException`), `MtrException` (a usage or infrastructure error), `Version` (the build version, filtered into `mtr.properties`), `YamlConfig` (reads YAML and rejects unknown keys and duplicate keys), `CsvFiles` (opens the CSV files of `metadata.csv` and the expectations file). |
-| `cli` | One class per subcommand: `RunCommand`, `ReportCommand`, `DiffCommand`, `CompareCommand`, `CompareOutputCommand`, `ExportCommand`. They parse options and call the other packages. |
-| `corpus` | The case model: `Case` (a record built from a `metadata.csv` row and the overlay), `ExpectedOutput`, `CaseInput`, `Adaptation`, `StreamFeed`, `Source`. `MetadataReader` and `OverlayReader` read the files; `Corpus` loads a folder, selects cases by glob and checks that case folders and mappings exist. |
+| `cli` | One class per subcommand: `FetchCommand`, `RunCommand`, `ReportCommand`, `DiffCommand`, `CompareCommand`, `CompareOutputCommand`, `ExportCommand`. They parse options and call the other packages. |
+| `corpus` | The case model: `Case` (a record built from a `metadata.csv` row and the overlay), `ExpectedOutput`, `CaseInput`, `Adaptation`, `StreamFeed`, `Source`. `MetadataReader` and `OverlayReader` read the files; `Requirements` derives the services a mapping needs; `Corpus` loads a folder, selects cases by glob and checks that case folders and mappings exist; `Corpora` knows the built-in corpora, the cache, and fetches them. |
+| `service` | `Service` (one service, reserved per case as a `Session` with placeholders), `Database` (MySQL, PostgreSQL or SQL Server in Docker through Testcontainers), `Services` (the services of a run by name, the internet and the stream services among them). |
 | `engine` | `EngineAdapter` (`name()`, `version()`, `run(RunRequest)`), `RunRequest`, `RunResult` (`COMPLETED`, `FAILED`, `TIMEOUT`) and `CommandAdapter`, the only implementation: it runs a command template. |
 | `compare` | `RdfFiles` (reads files and archives into a Jena dataset), `RdfFormats` (media types and extensions to syntaxes), `DatasetComparator` and `Comparison`. |
-| `run` | `CaseRunner` (runs and judges one case), `Runner` (several cases in parallel), `Outcome`, `Verdict`, `Expectation`, `Expectations`, `CaseResult`, `Report` and `ReportFiles` (`report.json`). |
+| `run` | `CaseRunner` (runs and judges one case, with its services reserved), `Runner` (several cases in parallel), `Outcome`, `Verdict`, `Expectation`, `Expectations`, `CaseResult`, `Report` and `ReportFiles` (`report.json`). |
 | `report` | `MarkdownReport`, `JUnitReport`, `ReportDiff` (also behind `compare`), `ImplementationReport`. |
 
 Design choices:
 
 - **`EngineAdapter` has one method that does work.** A stream case needs a running job that the runner feeds and then stops; that harness is a later addition, and its methods join the interface when something uses them.
-- **`StreamFeed`, `Source` and the `requires` list are read and kept** by the overlay reader, so the overlay format is stable. A case that needs a service, a stream feed or a deferral is skipped with a reason.
-- **Corpus selection takes a folder and an optional overlay file.** `Corpus.load(dir, overlay)` is the single entry point, so a later way to resolve a corpus name into a folder and overlay changes only the caller.
+- **`StreamFeed` is read and kept** by the overlay reader, so the overlay format is stable. A stream case is skipped with a reason.
+- **One way to load a corpus.** `Corpus.load(dir, overlay)` loads a folder; `Corpora.load(name, cache, offline)` resolves a built-in name into its cache folder and overlay and then calls it.
 - **Files are strict about their shape.** The YAML readers reject unknown and duplicate keys, the engine file rejects unknown placeholders, and `--set` rejects names the engine file does not define, so a typo fails at load time and never silently changes a run.
 - **Records everywhere.** The model types are immutable records of immutable lists, so the SpotBugs `EI_EXPOSE_REP` patterns are excluded.
 - **`report.json` is plain data** (Jackson on records): omitted fields read back as empty, and unknown fields are rejected, so a report from an incompatible runner fails loudly.
@@ -97,19 +102,76 @@ Design choices:
 ## Build and test
 
 - `mvn verify` compiles, runs the unit and end-to-end tests and builds the runnable jar. The tests need no network and no Docker. They run in about half a minute, mostly in the end-to-end tests that start a JVM per case.
+- `mvn test -Dtest=DatabaseTest -Dmtr.docker=true` also starts the three databases in Docker and seeds them the way the io-registry cases do. It pulls about 2 GB of images the first time, so it runs only on request: after a change to `Database`, and before a release.
 - `mvn compile spotbugs:check` runs SpotBugs with `spotbugs-exclude.xml`. The excluded patterns are `EI_EXPOSE_REP` and `EI_EXPOSE_REP2` (records of immutable values) and `URF_UNREAD_FIELD` in `RunCommand` (picocli fills the option fields that start with a collection). No formatter is configured.
 - `mvn -Prelease verify -DskipTests -Dgpg.skip` builds what a release deploys: the jar, the sources jar and the Javadoc jar. `mvn -Prelease javadoc:javadoc` is the Javadoc check of CI.
 - The shade plugin replaces the main artifact by the shaded jar (`Main-Class` is `be.ugent.idlab.knows.mtr.Main`, `Multi-Release: true`, service files merged). A leftover `target/*-shaded.jar` is a build copy, which is not deployed. The deployed `pom.xml` is the dependency-reduced pom.
-- Tests: `DatasetComparatorTest` (one test per comparison rule) and `RdfFilesTest` (every syntax, media types, compression) cover `compare`; `CorpusTest` covers the readers, including the upstream mistakes; `CommandAdapterTest`, `ExpectationsTest` and `ReportRenderingTest` cover their packages; `CommandLineTest` covers the exit statuses of the small commands; `RunCommandTest` runs `mtr run` on a corpus built in a temporary folder, with `FakeEngine`.
-- `FakeEngine` (test sources) is an engine whose mapping is a script of directives (copy a file to the default output, write logical targets, fail, sleep, leave an `.inprogress` file). The tests launch it through a command adapter file, with the JVM and the class folder of the running test as variables. `Fixture` writes small corpora.
+- Tests: `DatasetComparatorTest` (one test per comparison rule) and `RdfFilesTest` (every syntax, media types, compression) cover `compare`; `CorpusTest` covers the readers, including the upstream mistakes; `RequirementsTest` the derivation of services; `CorporaTest` the built-in overlays and `fetch`, against an HTTP server in the test that serves a GitHub-style archive; `CaseRunnerServicesTest` the reservation, seeding and placeholders with a stand-in database; `CommandAdapterTest`, `ExpectationsTest` and `ReportRenderingTest` cover their packages; `CommandLineTest` covers the exit statuses of the small commands; `RunCommandTest` runs `mtr run` on a corpus built in a temporary folder, with `FakeEngine`.
+- `FakeEngine` (test sources) is an engine whose mapping is a script of directives (and `#` comments) (copy a file to the default output, write logical targets, fail, sleep, leave an `.inprogress` file). The tests launch it through a command adapter file, with the JVM and the class folder of the running test as variables. `Fixture` writes small corpora.
 - The build runs on Windows and Linux. `.gitattributes` keeps LF line endings in the repository.
+
+## Corpora
+
+The kg-construct suites are built in: `src/main/resources/corpora/<name>.yaml` is the overlay of each, and its `source`
+pins the repository at a full commit (40 hexadecimal digits). The overlays are packaged in the jar, so a runner version
+pins its corpora, and a pin bump is a one-line change whose coverage diff shows in the merge request. `Corpora` reads
+them through the class path; inside the jar it opens the jar as a zip file system, so overlays and adaptation files are
+ordinary `Path`s there too (the case runner copies adaptation files from it into the working copy).
+
+`Corpora.fetch` downloads `<repo>/archive/<commit>.tar.gz` (GitHub's archive of a commit, whose entries start with one
+top folder), unpacks the files under `source.path` into a temporary folder in the cache, and renames that folder to
+`<cache>/<repository>@<commit>`. The cache therefore never holds a partial corpus, a folder that exists is complete,
+and two runs that fetch at the same time both end with one complete folder. An archive entry that points outside its
+folder fails the fetch. The cache is `--cache`, else `$MTR_CACHE`, else `~/.cache/mapping-test-runner`; CI sets
+`MTR_CACHE` inside the project, because GitLab caches only paths there. A built-in name on `--corpus` takes precedence
+over a folder of that name.
+
+Choices per corpus (the overlays say what upstream lacks; everything else is derived):
+
+- `rml-io` `RMLSTC0006a` names `$CONNECTIONDSN`, `$USERNAME` and `$PASSWORD` but no database and no `resource.sql`. Its adaptation adds a `resource.sql` that loads its `Friends.csv` into MySQL (`id` and `age` as `INTEGER`, so `age` maps to `xsd:integer` as the expected output says), and the overlay requires `mysql`. The engine infers the driver from the DSN.
+- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed (`student.json` as one message on `topic`) for the stream harness.
+- The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLSTC0009a` and `RMLIOREGTC0006c` are error cases that also name an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
+- `report-module` is the `module_id` of the implementation report's `modules.csv` for the five suites listed there, else `null`.
+
+## Services
+
+`Requirements.derive` parses the mapping as Turtle (a mapping that does not parse needs nothing) and adds a service per
+value: a `d2rq:jdbcDriver` or `d2rq:jdbcDSN` that starts with a MySQL, PostgreSQL or SQL Server driver class or JDBC
+prefix, and a `dcat:downloadURL`, `dcat:accessURL`, `hctl:hasTarget`, `csvw:url` or `sd:endpoint` with an `http`,
+`https`, `kafka`, `mqtt`, `ws` or `wss` scheme. RDF parsing keeps the derivation to the properties that describe access,
+so an IRI template or a vocabulary IRI is never mistaken for a download. The overlay's `requires` adds to the derived
+set; the case's list is sorted.
+
+`Services.standard` holds one `Service` per name. `unavailable()` says why a service cannot be used (no Docker,
+`--offline`, no stream harness yet), and the case is skipped with that reason. `open(workDir)` reserves the service for
+one case and returns a `Session` with the placeholders of the mapping; `Services.open` reserves a case's services in name
+order, so cases that need several never wait for each other in a cycle. The session is held while the engine runs and
+released before judging.
+
+`Database` starts its container through Testcontainers at the first case that needs it and stops it at the end of the
+run. One case at a time holds it: the upstream seeds create tables with fixed names, so cases that share a database
+cannot overlap. Before each case `Database` recreates the database (MySQL: drop and create `test`; PostgreSQL: drop and
+create the `public` schema; SQL Server: drop and create `TestDB`, after closing other connections), then runs
+`resource.sql`: Testcontainers' `ScriptUtils.splitSqlScript` splits it at `;` (outside quotes and comments), and the
+statements run on the runner's own connection. (`ScriptUtils.executeDatabaseScript` with a `ContainerLessJdbcDelegate`
+logs a `NullPointerException` at ERROR for every script, when it closes the delegate.) SQL Server's seeds put several
+statements in one batch without `;` (the `EXEC sp_msforeachtable` lines), which T-SQL accepts. A seed that fails is a
+`ServiceException`, and the case `failed`: the fault is in the case, and an overlay adaptation fixes it.
+
+Database facts the setup depends on:
+
+- **Credentials.** The upstream mappings log in as `root` with an empty password (MySQL), `postgres` with an empty password or `password` (PostgreSQL; `RMLIOREGTC0005d` uses `password`), and `sa` with `YourSTRONG!Passw0rd;` (SQL Server; the `;` is part of the password). PostgreSQL uses trust authentication, so every password works; its container still gets a password, because the image refuses to start without one unless trust is set, and Testcontainers checks the connection with it.
+- **SQL Server's database.** The seeds start with `USE TestDB`, and the engine must land in it too, so the engine's URL is the container URL plus `;databaseName=TestDB`. The container accepts the SQL Server Developer license (`acceptLicense()`), as rmlmapper's own tests do; the README says so.
+- **Images** are pinned by major version (`mysql:8.4`, `postgres:17`, SQL Server `2022-latest`), so a new major version is a deliberate change.
+- **JDBC drivers.** The runner seeds through JDBC and Testcontainers checks readiness through JDBC, so the jar contains the MySQL, PostgreSQL and SQL Server drivers. MySQL Connector/J is GPL with the Universal FOSS Exception, which allows its distribution with this MIT-licensed jar.
+- `simplelogger.properties` sets the Testcontainers and docker-java loggers to `warn`, so a run's stderr shows the progress lines.
 
 ## Running a case
 
 `CaseRunner` runs one case; `Runner` runs a list of them on a thread pool (`--jobs`).
 
-1. **Decide whether to run.** A case that the expectations mark `inapplicable` is not run. A case that the overlay defers, that needs a service (`requires`) or that is a stream case is skipped with the reason. Services and stream cases belong to later steps, so every case with a requirement is skipped for now.
-2. **Prepare the working copy** in `<run-dir>/<id>/work`: the case folder without any expected output file (the upstream ones and the adapted ones), then the adaptation files. An engine can never pass by leaving the expected file in place. The default output goes to `<run-dir>/<id>/out`, outside the working directory, so it cannot clash with the files of the case.
+1. **Decide whether to run.** A case that the expectations mark `inapplicable` is not run. A case that the overlay defers, whose service is unavailable, or that is a stream case is skipped with the reason.
+2. **Prepare the working copy** in `<run-dir>/<id>/work`: the case folder without any expected output file (the upstream ones and the adapted ones), then the adaptation files. An engine can never pass by leaving the expected file in place. The default output goes to `<run-dir>/<id>/out`, outside the working directory, so it cannot clash with the files of the case. Then **reserve the services** ([Services](#services)) and replace their placeholders in the working copy of the mapping, the longest name first (`$CONNECTIONDSN` before `CONNECTIONDSN`).
 3. **Call the adapter** with the working directory as the current directory. The serialization is `ntriples` for a case that expects an N-Triples default output and `nquads` otherwise; the default output file is `default.nt` or `default.nq` accordingly.
 4. **Collect the output.** The default output is a file, or a folder whose regular files are concatenated recursively in sorted order, with a newline added after a part that lacks one (MappingWeaver's `toFile -o out` writes `out/<date-bucket>/part-…`). One engine run is one RDF document, so the concatenation is read as one document and a blank node label is shared across part files. Hidden and marker files (a name or folder starting with `.` or `_`, such as `_SUCCESS` or `.part-0.crc`) hold no output and are skipped, after the check for incomplete part files. An expected logical target is read from the working directory at its relative path. Files the engine wrote beyond these are listed in the report (at most 50), and are not judged.
 5. **Judge** ([Outcomes and expectations](#outcomes-and-expectations)).
@@ -117,7 +179,7 @@ Design choices:
 Rationale and details:
 
 - A case id is also a folder name: the reader accepts letters, digits, `_`, `-` and `.` (not as the first character) and rejects any other id with a message that names the row.
-- The command adapter runs the command without a shell, so no quoting rules apply. Stdout and stderr go to `stdout.log` and `stderr.log` in the case folder; the failure message is the last 20 lines of stderr (at most 2000 characters).
+- The command adapter runs the command without a shell, so no quoting rules apply. A `--set` value that names an existing file relative to the current directory becomes absolute: the command runs in the case's working copy, where `--set jar=engines/x.jar` would name nothing, and every error case would then pass on the engine's failure to start. Stdout and stderr go to `stdout.log` and `stderr.log` in the case folder; the failure message is the last 20 lines of stderr (at most 2000 characters).
 - A run that is interrupted (the run stops because another case failed) also kills the engine and its child processes, then ends with an infrastructure error.
 - The version command of an engine file must exit 0 within 30 s; its version is the first non-blank line of stdout (stderr is discarded). Otherwise loading the engine file fails with exit status 2.
 - A run that exceeds the timeout is killed together with its child processes and reported as `timeout`, also for error cases: a missing failure report within the time is not an error report.
@@ -148,11 +210,11 @@ Rationale and details:
 
 A failure carries a diff of at most 4000 characters: the missing and extra ground quads (at most 20 each, sorted, with a count), and for blank-node quads the counts per graph on each side plus up to three sample quads per side, with blank nodes renamed `b0`, `b1`, … in order of appearance.
 
-What was found about Jena 5.6 (the version of the build), which the rules depend on:
+What was found about Jena 6.2 (the version of the build), which the rules depend on. The tests of `compare` pin each of these, so a Jena upgrade that changes one fails them:
 
 - **No canonicalisation on parse.** `"01"^^xsd:integer` keeps its lexical form, and an ill-typed literal parses. Literal equality is term equality, as the rules require. A plain literal and the same literal typed `xsd:string` are one term (RDF 1.1).
 - **Language tags** are stored in canonical case, so tags that differ only in case are equal. A base direction (`"x"@ar--rtl`) parses and takes part in equality.
-- **Triple terms.** Jena 5.6 follows RDF 1.2. N-Triples and N-Quads read `<<( s p o )>>` as an object only. The RDF-star form `<< s p o >>` is read by Turtle and TriG, where Jena creates a fresh blank node (the reifier) and the triple `reifier rdf:reifies <<( s p o )>>` (the quoted triple itself is asserted only when the data asserts it). Both sides of a comparison go through the same parser, so the encodings match.
+- **Triple terms.** Jena 6.2 follows RDF 1.2 (a triple term is a node with `isTripleTerm()`). N-Triples and N-Quads read `<<( s p o )>>` as an object only. The RDF-star form `<< s p o >>` is read by Turtle and TriG, where Jena creates a fresh blank node (the reifier) and the triple `reifier rdf:reifies <<( s p o )>>` (the quoted triple itself is asserted only when the data asserts it). Both sides of a comparison go through the same parser, so the encodings match.
 - **`<< >>` in an `.nt` file.** The expected output of the rml-star suite is `.nt` with `<< s p o >>`, which Jena's N-Triples parser rejects. `RdfFiles` retries a failed N-Triples document as Turtle (N-Triples is a subset of Turtle) only when the document contains `<<`, and reports the N-Triples error when Turtle fails too. A Turtle file named `.nt` fails. N-Quads has no such fallback.
 - **`IsoMatcher` treats a triple term as one node**, so it does not map blank nodes inside it: two datasets that differ only in the labels of such blank nodes come out different. `DatasetComparator` therefore encodes a triple term that holds a blank node as a fresh blank node plus one quad per component, in a marker graph; the matcher then maps the inner blank nodes together with the outer ones. Triple terms without blank nodes are compared as ordinary nodes.
 - **N3.** `Lang.N3` uses the Turtle parser. Formulas (`{ … }`) and `=>` are errors, reported with the note that N3 is read as Turtle.
@@ -210,12 +272,13 @@ adapted, deferred, engine duration, message, duplicate count, diff and extra fil
 
 `.gitlab-ci.yml` has stages `lint`, `unittests` and `deploy`. The lint stage comes from the shared `rml/util/ci-templates`
 project: a check that `CHANGELOG.md` changed, and a Javadoc check (`mvn javadoc:javadoc -Prelease`). The `Tests` job runs
-`mvn verify` on `maven:3-eclipse-temurin-17` on every branch except `main`. The `Maven Central Deployment` job of the
+`mvn verify` on `maven:3-eclipse-temurin-21` on every branch except `main`. The `Maven Central Deployment` job of the
 templates runs on tags. `.m2/settings.xml` takes the Maven Central credentials from the CI variables
 `MAVEN_REPO_USER` and `MAVEN_REPO_PASS`; the job imports the signing key from `GPG_SECRET_KEY`.
 
 A conformance job in an engine's repository downloads the runner jar of a released version from Maven Central and runs
-`mtr run` on the engine's own jar with `--set`, then `mtr report --junit` for GitLab's test report.
+`mtr run` on the engine's own jar with `--set`, then `mtr report --junit` for GitLab's test report. It sets `MTR_CACHE`
+to a cached folder in the project, and runs with Docker-in-Docker (`DOCKER_HOST`) for the database cases.
 
 ## Release process
 

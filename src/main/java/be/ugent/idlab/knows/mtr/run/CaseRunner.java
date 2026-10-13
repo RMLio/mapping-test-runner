@@ -10,8 +10,11 @@ import be.ugent.idlab.knows.mtr.corpus.ExpectedOutput;
 import be.ugent.idlab.knows.mtr.engine.EngineAdapter;
 import be.ugent.idlab.knows.mtr.engine.RunRequest;
 import be.ugent.idlab.knows.mtr.engine.RunResult;
+import be.ugent.idlab.knows.mtr.service.ServiceException;
+import be.ugent.idlab.knows.mtr.service.Services;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +25,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -29,7 +33,8 @@ import java.util.stream.Stream;
 
 /**
  * Runs cases against an engine and judges the outcome. Each case gets a folder {@code <runDir>/<id>} with its working
- * copy ({@code work}), the default output ({@code out}) and the engine's console output.
+ * copy ({@code work}), the default output ({@code out}) and the engine's console output. The services a case requires
+ * are reserved while the engine runs.
  */
 public final class CaseRunner {
     private static final int MAX_EXTRA_FILES = 50;
@@ -39,6 +44,7 @@ public final class CaseRunner {
     private final Duration timeout;
     private final String variant;
     private final Expectations expectations;
+    private final Services services;
 
     /**
      * Creates a runner.
@@ -48,14 +54,16 @@ public final class CaseRunner {
      * @param timeout      the time the engine gets per case
      * @param variant      the engine variant, or null
      * @param expectations the engine's known failures
+     * @param services     the services that cases can require
      */
     public CaseRunner(EngineAdapter engine, Path runDir, Duration timeout, String variant,
-            Expectations expectations) {
+            Expectations expectations, Services services) {
         this.engine = engine;
         this.runDir = runDir.toAbsolutePath();
         this.timeout = timeout;
         this.variant = variant;
         this.expectations = expectations;
+        this.services = services;
     }
 
     /**
@@ -75,8 +83,9 @@ public final class CaseRunner {
         if (c.deferred() != null) {
             return base.withMessage("deferred: " + c.deferred());
         }
-        if (!c.requires().isEmpty()) {
-            return base.withMessage("requirement unavailable: " + String.join(", ", c.requires()));
+        String unavailable = services.unavailable(c.requires());
+        if (unavailable != null) {
+            return base.withMessage("requirement unavailable: " + unavailable);
         }
         if (c.stream() != null) {
             return base.withMessage("requirement unavailable: stream harness");
@@ -109,9 +118,16 @@ public final class CaseRunner {
         RunRequest request = new RunRequest(work, work.resolve(c.mapping()), c.baseIri(), outputFile,
                 ntriples ? "ntriples" : "nquads", timeout, variant, caseRun);
 
-        long start = System.nanoTime();
-        RunResult result = engine.run(request);
-        long durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
+        RunResult result;
+        long durationMs;
+        try (Services.Lease lease = services.open(c.requires(), work)) {
+            substitute(request.mapping(), lease.placeholders());
+            long start = System.nanoTime();
+            result = engine.run(request);
+            durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
+        } catch (ServiceException e) {
+            return CaseResult.of(corpus, c, expectation, Outcome.FAILED).withMessage(e.getMessage());
+        }
 
         CaseResult judged = switch (result.kind()) {
             case TIMEOUT -> CaseResult.of(corpus, c, expectation, Outcome.TIMEOUT).withMessage(result.message());
@@ -179,6 +195,22 @@ public final class CaseRunner {
         Outcome outcome = problems.isEmpty() ? Outcome.PASSED : Outcome.FAILED;
         return CaseResult.of(corpus, c, expectation, outcome)
                 .withDetails(0, String.join("; ", problems), duplicates, diffs.toString().stripTrailing(), List.of());
+    }
+
+    /** Replaces the placeholders of the services in the working copy of the mapping, the longest name first. */
+    private static void substitute(Path mapping, Map<String, String> placeholders) throws IOException {
+        if (placeholders.isEmpty() || !Files.isRegularFile(mapping)) {
+            return;
+        }
+        String text = Files.readString(mapping, StandardCharsets.UTF_8);
+        String replaced = text;
+        for (String name : placeholders.keySet().stream()
+                .sorted(Comparator.comparing(String::length).reversed()).toList()) {
+            replaced = replaced.replace(name, placeholders.get(name));
+        }
+        if (!replaced.equals(text)) {
+            Files.writeString(mapping, replaced, StandardCharsets.UTF_8);
+        }
     }
 
     /** Returns the default output as one file: the file itself, or the concatenation of the files of a folder. */

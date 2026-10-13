@@ -1,0 +1,4 @@
+# rml-core at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
+name: rml-core
+source: {repo: https://github.com/kg-construct/rml-core, commit: 82ab28d46803ba66a83c133f1db371a60116f84d, path: test-cases}
+report-module: RML-Core

@@ -8,6 +8,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.SeekableByteChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ import java.util.regex.Pattern;
  *
  * <pre>
  * name: my-engine
- * version: "1.0"                  # a literal, or {command: [my-engine, --version]}: its first output line
+ * version: "1.0"                  # a literal (named values allowed), or {command: [my-engine, --version]}: its first output line
  * vars: {jar: null}               # named values, overridable with --set; null requires a value
  * command: [java, -jar, "{jar}", -m, "{mapping_file}", -o, "{output_file}", "{variant}"]
  * variants: {fast: [--fast]}      # inserted at "{variant}"
@@ -81,7 +82,7 @@ public final class CommandAdapter implements EngineAdapter {
                 throw new MtrException(where + ": --set " + override.getKey() + " has no matching entry in 'vars'"
                         + " (defined: " + String.join(", ", vars.keySet()) + ")");
             }
-            vars.put(override.getKey(), override.getValue());
+            vars.put(override.getKey(), absoluteIfPath(override.getValue()));
         }
         vars.forEach((key, value) -> {
             if (value == null) {
@@ -101,6 +102,23 @@ public final class CommandAdapter implements EngineAdapter {
         }
         String version = readVersion(root.get("version"), vars, where);
         return new CommandAdapter(name, version, command, variants, vars);
+    }
+
+    /**
+     * Returns a value that names an existing file or folder relative to the current directory as an absolute path.
+     * The engine runs in the working copy of each case, where the relative path would name nothing. A blank value
+     * stays as it is.
+     */
+    private static String absoluteIfPath(String value) {
+        if (value.isBlank()) {
+            return value;
+        }
+        try {
+            Path path = Path.of(value);
+            return !path.isAbsolute() && Files.exists(path) ? path.toAbsolutePath().toString() : value;
+        } catch (InvalidPathException e) {
+            return value;
+        }
     }
 
     private static Map<String, String> readVars(JsonNode node, String where) {
@@ -142,7 +160,9 @@ public final class CommandAdapter implements EngineAdapter {
             throw new MtrException(where + ": missing 'version'");
         }
         if (node.isValueNode()) {
-            return node.asText();
+            List<String> literal = List.of(node.asText());
+            validate(literal, Set.of(), vars, false, where + ": version");
+            return substitute(literal, Map.of(), vars).get(0);
         }
         YamlConfig.object(node, where + ": version", VERSION_KEYS);
         List<String> command = YamlConfig.strings(node, "command", where + ": version");

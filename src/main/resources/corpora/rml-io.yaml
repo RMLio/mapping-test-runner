@@ -1,0 +1,10 @@
+# rml-io at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
+name: rml-io
+source: {repo: https://github.com/kg-construct/rml-io, commit: c0c5902bc547f7867afe746625ed18d418b06cdb, path: test-cases}
+report-module: RML-IO
+cases:
+  RMLSTC0006a:
+    requires: [mysql]
+    adaptation:
+      files: adaptations/rml-io/RMLSTC0006a
+      reason: "the case names $CONNECTIONDSN, $USERNAME and $PASSWORD but no database; resource.sql seeds MySQL with Friends.csv"

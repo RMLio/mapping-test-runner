@@ -1,11 +1,16 @@
 package be.ugent.idlab.knows.mtr.corpus;
 
 import be.ugent.idlab.knows.mtr.MtrException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 /**
@@ -54,33 +59,57 @@ public record Corpus(String name, Path dir, Source source, String reportModule, 
         if (adaptation != null && adaptation.outputs() != null) {
             outputs = adaptation.outputs().stream().map(file -> ExpectedOutput.of(file, null)).toList();
         }
+        Set<String> requires = new TreeSet<>(requirements(caseDir, row.mapping(), adaptation));
+        if (overlay != null) {
+            requires.addAll(overlay.requires());
+        }
         return new Case(row.id(), row.title(), row.description(),
                 row.specification() == null ? "" : row.specification(),
                 row.baseIri() != null ? row.baseIri() : defaultBaseIri, row.mapping(), row.inputs(), outputs,
-                row.outputs().stream().map(ExpectedOutput::file).toList(), error,
-                overlay == null ? List.of() : overlay.requires(), overlay == null ? null : overlay.deferred(),
-                adaptation, overlay == null ? null : overlay.stream(), caseDir);
+                row.outputs().stream().map(ExpectedOutput::file).toList(), error, List.copyOf(requires),
+                overlay == null ? null : overlay.deferred(), adaptation, overlay == null ? null : overlay.stream(),
+                caseDir);
+    }
+
+    /** Derives the requirements from the mapping, as the adaptation leaves it; a missing mapping needs nothing. */
+    private static Set<String> requirements(Path caseDir, String mapping, Adaptation adaptation) {
+        Path file = caseDir.resolve(mapping);
+        if (adaptation != null && adaptation.files() != null && Files.isRegularFile(adaptation.files().resolve(mapping))) {
+            file = adaptation.files().resolve(mapping);
+        }
+        if (!Files.isRegularFile(file)) {
+            return Set.of();
+        }
+        try {
+            return Requirements.derive(Files.readString(file, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new MtrException("cannot read " + file + ": " + e.getMessage(), e);
+        }
     }
 
     /**
-     * Selects cases by glob patterns on their ids ({@code *} and {@code ?}).
+     * Selects cases from several corpora by glob patterns on their ids ({@code *} and {@code ?}).
      *
+     * @param corpora  the corpora
      * @param patterns the patterns; none selects every case
-     * @return the matching cases in corpus order
-     * @throws MtrException when a pattern matches no case
+     * @return the matching cases of each corpus, in corpus order
+     * @throws MtrException when a pattern matches no case of any corpus
      */
-    public List<Case> select(List<String> patterns) {
-        if (patterns.isEmpty()) {
-            return cases;
-        }
+    public static Map<Corpus, List<Case>> select(List<Corpus> corpora, List<String> patterns) {
         List<Pattern> compiled = patterns.stream().map(Corpus::glob).toList();
         for (int i = 0; i < compiled.size(); i++) {
             Pattern pattern = compiled.get(i);
-            if (cases.stream().noneMatch(c -> pattern.matcher(c.id()).matches())) {
-                throw new MtrException("no case in " + name + " matches '" + patterns.get(i) + "'");
+            if (corpora.stream().flatMap(c -> c.cases().stream()).noneMatch(c -> pattern.matcher(c.id()).matches())) {
+                throw new MtrException("no case in " + String.join(", ", corpora.stream().map(Corpus::name).toList())
+                        + " matches '" + patterns.get(i) + "'");
             }
         }
-        return cases.stream().filter(c -> compiled.stream().anyMatch(p -> p.matcher(c.id()).matches())).toList();
+        Map<Corpus, List<Case>> selected = new LinkedHashMap<>();
+        for (Corpus corpus : corpora) {
+            selected.put(corpus, compiled.isEmpty() ? corpus.cases() : corpus.cases().stream()
+                    .filter(c -> compiled.stream().anyMatch(p -> p.matcher(c.id()).matches())).toList());
+        }
+        return selected;
     }
 
     private static Pattern glob(String glob) {

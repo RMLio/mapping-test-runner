@@ -82,7 +82,7 @@ class RunCommandTest {
                 source: {repo: "https://example.com/fixture", commit: "0123456789abcdef", path: test-cases}
                 report-module: fixture-module
                 cases:
-                  REQ-1: {requires: [mysql]}
+                  REQ-1: {requires: [mqtt]}
                   DEFER-1: {deferred: "live endpoint"}
                   ADAPT-1:
                     adaptation: {reason: "upstream output is wrong", issue: "https://example.com/issue/1", files: adaptations/ADAPT-1}
@@ -149,7 +149,8 @@ class RunCommandTest {
         assertTrue(incomplete.message().contains("incomplete part file"), incomplete.message());
         assertEquals(Outcome.PASSED, result(report, "EMPTY-1").outcome(), "an empty expected output matches a missing one");
         assertEquals(Outcome.SKIPPED, result(report, "REQ-1").outcome());
-        assertEquals("requirement unavailable: mysql", result(report, "REQ-1").message());
+        assertEquals("requirement unavailable: mqtt (the runner has no stream harness yet)",
+                result(report, "REQ-1").message());
         CaseResult deferred = result(report, "DEFER-1");
         assertEquals(Outcome.SKIPPED, deferred.outcome());
         assertTrue(deferred.deferred());
@@ -241,8 +242,37 @@ class RunCommandTest {
     }
 
     @Test
-    void usageAndInfrastructureErrorsExitWithTwo() {
+    void severalCorporaRunIntoOneReport() throws IOException {
+        Path other = new Fixture(tmp.resolve("other"))
+                .addCase("PASS-2", Map.of("mapping.ttl", "default data.nq", "data.nq", DATA, "output.nq", SAME_DATA),
+                        List.of("output.nq"), false)
+                .finish();
+        Path reportFile = tmp.resolve("two.json");
+        List<String> args = new ArrayList<>(List.of("run", "--engine", engine.toString(), "--corpus",
+                corpus + "," + other, "--case", "PASS-*", "--out", reportFile.toString(), "--run-dir",
+                tmp.resolve("run").toString()));
+        args.addAll(engineVariables);
+        Run run = Fixture.mtr(args.toArray(String[]::new));
+        assertEquals(0, run.status(), run.err() + run.out());
+        Report report = ReportFiles.read(reportFile);
+        assertEquals(List.of("corpus", "other"), report.corpora().stream().map(Report.CorpusInfo::name).toList());
+        assertEquals(List.of("corpus/PASS-1", "other/PASS-2"),
+                report.cases().stream().map(c -> c.corpus() + "/" + c.id()).toList());
+    }
+
+    @Test
+    void usageAndInfrastructureErrorsExitWithTwo() throws IOException {
         assertEquals(2, run(tmp.resolve("x.json"), "--case", "NO-SUCH-*").status());
+        Run overlayWithTwo = run(tmp.resolve("x.json"), "--corpus", corpus.toString());
+        assertEquals(2, overlayWithTwo.status(), "an overlay belongs to a single corpus folder");
+        assertTrue(overlayWithTwo.err().contains("--overlay"), overlayWithTwo.err());
+        Path copy = tmp.resolve("copy");
+        Fixture.write(copy.resolve("metadata.csv"), Fixture.HEADER + "\n"
+                + Fixture.row("PASS-1", "mod", "mapping.ttl", List.of(), false) + "\n");
+        Run sameId = Fixture.mtr("run", "--engine", engine.toString(), "--corpus", corpus + "," + copy,
+                "--set", engineVariables.get(1), "--set", engineVariables.get(3));
+        assertEquals(2, sameId.status(), "a case id names its run folder, so it is unique across corpora");
+        assertTrue(sameId.err().contains("case PASS-1 of copy is also in another corpus"), sameId.err());
         assertEquals(2, run(tmp.resolve("x.json"), "--variant", "unknown").status());
         assertEquals(2, run(tmp.resolve("x.json"), "--expectations", tmp.resolve("missing.csv").toString()).status());
         assertEquals(2, run(tmp.resolve("x.json"), "--unexpected-pass", "maybe").status());
