@@ -131,8 +131,10 @@ Choices per corpus (the overlays say what upstream lacks; everything else is der
 - `rml-io` `RMLSTC0006a` names `$CONNECTIONDSN`, `$USERNAME` and `$PASSWORD` but no database and no `resource.sql`. Its adaptation adds a `resource.sql` that loads its `Friends.csv` into MySQL (`id` and `age` as `INTEGER`, so `age` maps to `xsd:integer` as the expected output says), and the overlay requires `mysql`. The engine infers the driver from the DSN.
 - `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed (`student.json` as one message on `topic`) for the stream harness. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output.
 - `rml-io` `RMLTTC0004a`, `b`, `e`, `f` and `g` expect a JSON-LD, N3, RDF/JSON, RDF/XML or Turtle target, but `metadata.csv` gives `application/n-quads` as its format; their adaptations list the outputs without a format, so the files are read by their extension. `rml-io-registry` `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL, and `RMLIOREGTC0006h` names MySQL's driver for its SQL Server seed; their adaptations replace the seed and the mapping.
-- An adaptation names its upstream issue (`issue`) once it is filed, and is deleted once the pin moves past the fix.
-- The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLSTC0009a` and `RMLIOREGTC0006c` are error cases that also name an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
+- `rml-io` `RMLSTC0009a` flags a CSV with a quoted header line as an error, but ships its output; RFC 4180 and the CSVW tabular model read the quotes as syntax, so its adaptation makes it a positive case.
+- Deferred until upstream fixes them, because no engine can pass them: `rml-core` `RMLTC0027b-JSON` (its expected output has IRIs with a space, which N-Quads forbids), `rml-io-registry` `RMLIOREGTC0004l`, `0005l` and `0006l` (the query selects a column the table lacks) and `RMLIOREGTC0006h` (it expects an error that SQL Server's case-insensitive default collation does not raise; its adaptation stays for when the deferral ends).
+- An adaptation names its upstream issue (`issue`) once it is filed, and is deleted once the pin moves past the fix; a deferral names its issue in its reason.
+- The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLIOREGTC0006c` is an error case that also names an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
 - `report-module` is the `module_id` of the implementation report's `modules.csv` for the five suites listed there, else `null`.
 
 ## Services
@@ -188,7 +190,7 @@ Rationale and details:
 - A case folder or mapping that does not exist, a command that cannot start and an unreadable `metadata.csv` are infrastructure problems: the run stops with exit status 2.
 - A leftover part file (`.inprogress` anywhere in the name, or `.pending` as the end) in the output folder or the working directory makes the case `error`. The engine reported success but did not leave complete output. The check applies to cases that expect output.
 - An expected output file that is missing (upstream's `RMLIOREGTC0006c` names an `output.nq` that does not exist) or unreadable makes the case `failed` with a message that names the file. The fix is an overlay adaptation.
-- An error case that also names an output (upstream's `RMLSTC0009a`) is judged by the error flag; the named output is ignored.
+- An error case that also names an output (upstream's `RMLIOREGTC0006c`) is judged by the error flag; the named output is ignored.
 - The duration in the report is the time of the engine run. Judging is not included.
 - The upstream `metadata.csv` titles can arrive wrapped in a doubled pair of quotes; the reader removes one pair.
 
@@ -196,7 +198,7 @@ Rationale and details:
 
 `DatasetComparator` compares two Jena `DatasetGraph`s; `RdfFiles` produces them.
 
-**Reading.** A file is read by its media type when that is an RDF syntax, else by its extension. `.gz`, `.zip`, `.tar.gz` (`.tgz`) and `.tar.xz` are unpacked first, and each entry is a document of its own, so blank nodes of different entries stay apart. An unknown syntax, a syntax error or a damaged archive (any `IOException` while unpacking) is an `RdfParseException`: only that case is `failed` in a run, and `compare-output` exits with status 2. A document is UTF-8, unless it starts with a UTF-16 byte order mark (rml-io's `RMLTTC0005b` expects a UTF-16 target). An empty or blank document is an empty dataset in every syntax. Blank node labels are not kept and nothing is skolemised. Relative IRIs resolve against `urn:x-mtr:base:`; syntax warnings are ignored and errors fail the read.
+**Reading.** A file is read by its media type when that is an RDF syntax, else by its extension. `.gz`, `.zip`, `.tar.gz` (`.tgz`) and `.tar.xz` are unpacked first, and each entry is a document of its own, so blank nodes of different entries stay apart. An unknown syntax, a syntax error or a damaged archive (any `IOException` while unpacking) is an `RdfParseException`: only that case is `failed` in a run, and `compare-output` exits with status 2. A document is UTF-8, unless it starts with a UTF-16 byte order mark (rml-io's `RMLTTC0005b` expects a UTF-16 target): it is re-encoded as UTF-8 for the RDF parser, and malformed UTF-16 is an `RdfParseException`. RDF/XML goes to the XML parser as it is, since that parser reads the byte order mark and the encoding declaration itself. An empty or blank document is an empty dataset in every syntax. Blank node labels are not kept and nothing is skolemised. Relative IRIs resolve against `urn:x-mtr:base:`; syntax warnings are ignored and errors fail the read.
 
 **Comparing.** The datasets are isomorphic when:
 
@@ -296,12 +298,11 @@ key. The project artifact is the shaded jar, so the file on Maven Central, `mapp
 such line), runs `changefrog` to turn `## Unreleased` into the version section, commits, pushes and tags `v<version>`
 (a `testrelease-*` version gets a tag with that bare name), and then sets the next patch as `-SNAPSHOT` in a second commit.
 
-`changefrog` also adds a link line for the new version at the end of `CHANGELOG.md`. It copies the first link line it
-finds there and rewrites a compare URL (`…/compare/vA...vB`) into `…/compare/v<previous>...v<version>`; any other URL is
-copied unchanged. It fails with `Cannot read properties of undefined (reading 'split')` when there is no link line yet,
-which is why the section and link of 0.1.0 were written by hand. 0.1.0 links to its release page, so after the next
-release correct the new line to `https://github.com/RMLio/mapping-test-runner/compare/v0.1.0...v<version>`; from then
-on `changefrog` keeps the links right.
+`changefrog` also adds a link line for the new version at the end of `CHANGELOG.md`, a copy of the first link line it
+finds there. `bump-version.sh` then rewrites that line to the changes since the previous release tag
+(`…/compare/v<previous>...v<version>`), so the copied URL does not matter. `changefrog` fails with `Cannot read properties
+of undefined (reading 'split')` when there is no link line yet, which is why the section and link of 0.1.0, the first
+release, were written by hand.
 
 A pushed tag runs the `Maven Central Deployment` job of the shared CI template, which runs
 `mvn clean deploy -P release -DskipTests=true`.

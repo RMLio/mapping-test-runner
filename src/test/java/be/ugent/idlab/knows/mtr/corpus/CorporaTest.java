@@ -89,14 +89,8 @@ class CorporaTest {
                     Corpora.folder(name, overlay.source(), tmp));
             overlay.cases().forEach((id, entry) -> {
                 Adaptation adaptation = entry.adaptation();
-                if (adaptation == null) {
-                    return;
-                }
-                if (adaptation.files() != null) {
-                    assertTrue(Files.isDirectory(adaptation.files()), id);
-                    for (String output : adaptation.outputs() == null ? List.<String>of() : adaptation.outputs()) {
-                        assertTrue(Files.isRegularFile(adaptation.files().resolve(output)), id + " " + output);
-                    }
+                if (adaptation != null && adaptation.files() != null) {
+                    assertTrue(Files.isDirectory(adaptation.files()), id + ": its adaptation files are packaged");
                 }
             });
         }

@@ -4,6 +4,9 @@ import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -133,7 +136,7 @@ public final class RdfFiles {
         private long statements;
 
         void add(String documentName, String mediaType, byte[] bytes) {
-            byte[] content = toUtf8(bytes);
+            byte[] content = toUtf8(bytes, documentName);
             DatasetGraph parsed = DatasetGraphFactory.create();
             if (!isBlank(content)) {
                 Lang lang = RdfFormats.forMediaType(mediaType);
@@ -144,7 +147,8 @@ public final class RdfFiles {
                     throw new RdfParseException("cannot determine the RDF syntax of " + documentName
                             + (mediaType == null || mediaType.isBlank() ? "" : " (media type " + mediaType + ")"));
                 }
-                statements += parse(content, lang, documentName, parsed);
+                // the XML parser reads the byte order mark and the encoding declaration itself
+                statements += parse(lang == Lang.RDFXML ? bytes : content, lang, documentName, parsed);
             }
             if (dataset == null) {
                 dataset = parsed;
@@ -169,15 +173,20 @@ public final class RdfFiles {
     }
 
     /** Re-encodes a document that starts with a UTF-16 byte order mark as UTF-8; other documents are UTF-8 already. */
-    private static byte[] toUtf8(byte[] content) {
+    private static byte[] toUtf8(byte[] content, String documentName) {
         if (content.length < 2) {
             return content;
         }
         int first = content[0] & 0xFF;
         int second = content[1] & 0xFF;
         if ((first == 0xFF && second == 0xFE) || (first == 0xFE && second == 0xFF)) {
-            // the UTF-16 decoder reads the byte order from the mark and drops it
-            return new String(content, StandardCharsets.UTF_16).getBytes(StandardCharsets.UTF_8);
+            try {
+                // the UTF-16 decoder reads the byte order from the mark and drops it
+                CharBuffer text = StandardCharsets.UTF_16.newDecoder().decode(ByteBuffer.wrap(content));
+                return text.toString().getBytes(StandardCharsets.UTF_8);
+            } catch (CharacterCodingException e) {
+                throw new RdfParseException(documentName + ": not valid UTF-16 after its byte order mark", e);
+            }
         }
         return content;
     }

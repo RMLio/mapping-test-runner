@@ -40,6 +40,11 @@ sed -i -e "s|<version>.*<\/version>|<version>$VERSION</version>|" README.md
 if [ ! "$(yes_or_no 'Do you also want to add the version to CHANGELOG.md?')" ]
 then
 	changefrog -n $VERSION
+	# changefrog copies the first link line; link the release to its changes since the previous release instead.
+	PREVIOUS=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null || true)
+	if [[ -n $PREVIOUS && $VERSION != testrelease-* ]]; then
+		sed -i -e "s|^\[$VERSION\]: .*|[$VERSION]: https://github.com/RMLio/mapping-test-runner/compare/$PREVIOUS...v$VERSION|" CHANGELOG.md
+	fi
 fi
 
 if [[ $VERSION == testrelease-* ]] ; then

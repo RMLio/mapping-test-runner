@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+- `RMLSTC0009a` is adapted to a positive case; `RMLTC0027b-JSON`, `RMLIOREGTC0004l`, `0005l`, `0006l` and `0006h` are deferred until upstream fixes them.
+- `bump-version.sh` links each release in `CHANGELOG.md` to its changes since the previous release.
+
+### Fixed
+- RDF/XML in UTF-16 is read by the XML parser itself, and malformed UTF-16 is a read error; tests, help and README match the grouping by corpus.
+
 ## [0.1.0] - 2026-10-13
 
 ### Added

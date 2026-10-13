@@ -46,7 +46,7 @@ class ReportRenderingTest {
     static Report sample() {
         CaseResult adapted = new CaseResult("rml-core", "ADAPTED-1", "core", Outcome.PASSED, Expectation.Status.PASSED,
                 "", Verdict.MET, true, false, 10, "", 0, "", List.of());
-        CaseResult deferred = new CaseResult("rml-io", "DEFERRED-1", "io", Outcome.SKIPPED, Expectation.Status.PASSED,
+        CaseResult deferred = new CaseResult("rml-core", "DEFERRED-1", "io", Outcome.SKIPPED, Expectation.Status.PASSED,
                 "", Verdict.MET, false, true, 0, "deferred: live endpoint", 0, "", List.of());
         return report(null, List.of(
                 passed("PASS-1"), passed("PASS-2"), adapted,
@@ -57,9 +57,9 @@ class ReportRenderingTest {
                 result("UNEXPECTED-1", "rml-core", Outcome.PASSED, Expectation.Status.FAILED, "thought to fail",
                         Verdict.UNEXPECTED_PASS, ""),
                 deferred,
-                result("SKIP-1", "rml-io", Outcome.SKIPPED, Expectation.Status.PASSED, "", Verdict.MET,
+                result("SKIP-1", "rml-core", Outcome.SKIPPED, Expectation.Status.PASSED, "", Verdict.MET,
                         "requirement unavailable: mysql"),
-                result("OUT-1", "rml-io", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "MQTT deferred",
+                result("OUT-1", "rml-core", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "MQTT deferred",
                         Verdict.MET, "inapplicable")));
     }
 
@@ -68,7 +68,7 @@ class ReportRenderingTest {
         String markdown = MarkdownReport.render(sample());
         assertTrue(markdown.startsWith("# weaver 0.4.0\n"), markdown);
         assertTrue(markdown.contains("rml-core (https://github.com/kg-construct/rml-core @ 82ab28d)"), markdown);
-        assertTrue(markdown.contains("| rml-core | 4 | 7 |\n| rml-io | 0 | 3 |\n| **All** | 4 | 10 |\n"), markdown);
+        assertTrue(markdown.contains("| rml-core | 4 | 10 |\n| **All** | 4 | 10 |\n"), markdown);
         assertTrue(markdown.contains("## rml-core\n\n| Case | Outcome | Notes |\n|---|---|---|\n"
                 + "| FAIL-1 | failed | regression |\n"
                 + "| FAIL-KNOWN | failed | awaiting rml-core#72 |\n"
@@ -78,6 +78,14 @@ class ReportRenderingTest {
         assertTrue(markdown.contains("Unexpected passes: UNEXPECTED-1\n"), markdown);
         assertTrue(markdown.contains("Adapted cases: ADAPTED-1\n"), markdown);
         assertFalse(markdown.contains("PASS-1 |"), "passing cases are not listed");
+    }
+
+    @Test
+    void markdownGroupsTheCasesByCorpus() {
+        String markdown = MarkdownReport.render(report(null, List.of(passed("A"),
+                result("B", "rml-io", Outcome.FAILED, Expectation.Status.PASSED, "", Verdict.REGRESSION, ""))));
+        assertTrue(markdown.contains("| rml-core | 1 | 1 |\n| rml-io | 0 | 1 |\n| **All** | 1 | 2 |\n"), markdown);
+        assertTrue(markdown.contains("## rml-io\n"), markdown);
     }
 
     @Test

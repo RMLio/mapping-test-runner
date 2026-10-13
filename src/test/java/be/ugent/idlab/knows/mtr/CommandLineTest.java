@@ -88,7 +88,7 @@ class CommandLineTest {
         Path report = report("report.json", result("A", Outcome.PASSED), result("B", Outcome.FAILED));
         Run markdown = Fixture.mtr("report", report.toString(), "--md");
         assertEquals(0, markdown.status(), markdown.err());
-        assertTrue(markdown.out().contains("| core | 1 | 2 |"), markdown.out());
+        assertTrue(markdown.out().contains("| rml-core | 1 | 2 |"), markdown.out());
         Run junit = Fixture.mtr("report", report.toString(), "--junit");
         assertEquals(0, junit.status(), junit.err());
         assertTrue(junit.out().startsWith("<?xml"), junit.out());

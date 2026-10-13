@@ -30,3 +30,9 @@ cases:
     adaptation:
       outputs: [default.nq, dump1.ttl]
       reason: "metadata.csv gives application/n-quads as the format of dump1.ttl; without it, the file is read by its extension"
+  RMLSTC0009a:
+    adaptation:
+      error: false
+      outputs: [output.nq]
+      reason: "error=true for a CSV whose header is quoted, but the case ships its output.nq; RFC 4180 and the CSVW tabular model read the quotes as syntax"
+      issue: https://github.com/kg-construct/rml-io/issues/150

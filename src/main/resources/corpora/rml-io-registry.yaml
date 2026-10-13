@@ -25,6 +25,10 @@ cases:
       files: adaptations/rml-io-registry/RMLIOREGTC0005e
       reason: "resource.sql is MySQL's (USE test, test.Person), which PostgreSQL rejects before the engine runs; the adapted seed is its PostgreSQL form"
   RMLIOREGTC0006h:
+    deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise"
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0006h
       reason: "the SQL Server case names MySQL's driver and credentials, so its SQL Server seed goes to MySQL; the adapted mapping names SQL Server's, as RMLIOREGTC0006g does"
+  RMLIOREGTC0004l: {deferred: "the query selects NoColumnName, which the table does not have"}
+  RMLIOREGTC0005l: {deferred: "the query selects NoColumnName, which the table does not have"}
+  RMLIOREGTC0006l: {deferred: "the query selects NoColumnName, which the table does not have"}

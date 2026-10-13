@@ -26,7 +26,7 @@ public final class ReportCommand implements Callable<Integer> {
 
     private static final class Format {
         @Option(names = "--md",
-                description = "Markdown: passed out of total per module, then the cases that did not pass.")
+                description = "Markdown: passed out of total per corpus, then the cases that did not pass.")
         private boolean markdown;
 
         @Option(names = "--junit", description = "JUnit XML, for the test report of GitLab.")

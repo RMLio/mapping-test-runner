@@ -86,6 +86,16 @@ class RdfFilesTest {
         Files.write(big, text.getBytes(StandardCharsets.UTF_16)); // big endian, with a byte order mark
         assertSameAs(text, little, null);
         assertSameAs(text, big, null);
+        Path xml = dir.resolve("a.rdfxml");
+        Files.write(xml, ("<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<rdf:RDF xmlns:rdf=\""
+                + "http://www.w3.org/1999/02/22-rdf-syntax-ns#\"><rdf:Description rdf:about=\"http://example.com/s\">"
+                + "<p xmlns=\"http://example.com/\">Zoë</p></rdf:Description></rdf:RDF>\n")
+                .getBytes(StandardCharsets.UTF_16));
+        assertSameAs(text, xml, null);
+        Path broken = dir.resolve("broken.nq");
+        Files.write(broken, new byte[] {(byte) 0xFF, (byte) 0xFE, 0x00, (byte) 0xD8, 0x3C});
+        RdfParseException e = assertThrows(RdfParseException.class, () -> RdfFiles.load(broken, null));
+        assertTrue(e.getMessage().contains("not valid UTF-16"), e.getMessage());
     }
 
     @Test

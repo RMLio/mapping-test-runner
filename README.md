@@ -59,7 +59,7 @@ mtr export report.json
 |---|---|---|
 | `fetch` | Downloads the [built-in corpora](#corpora) (all, or the ones named) into the cache. | 0; 2 when a corpus cannot be fetched |
 | `run` | Runs the engine on the cases of a corpus folder and writes `report.json`. | 0: every case meets its expectation; 1: a regression, or an unexpected pass (unless `--unexpected-pass warn`); 2: a usage or infrastructure error |
-| `report` | Renders a report as markdown (passed out of total per module, then the cases that did not pass with their notes) or as JUnit XML. | 0 |
+| `report` | Renders a report as markdown (passed out of total per corpus, then the cases that did not pass with their notes) or as JUnit XML. | 0 |
 | `diff` | Lists the cases whose outcome changed between two reports, as markdown for a merge request description. | 0 |
 | `compare` | Checks that two reports, such as two variants of an engine, have the same outcome on every case. | 0: identical; 1: different |
 | `compare-output` | Compares two RDF files as datasets. | 0: equal; 1: different, with the diff on stdout; 2: a usage or parse error |
@@ -223,7 +223,7 @@ The JUnit report shows an expected failure as skipped, with its note.
 ## Output comparison
 
 `compare-output` and `run` read RDF as N-Quads, N-Triples, Turtle, TriG, JSON-LD, RDF/XML or RDF/JSON (N3 as far as it is Turtle),
-by media type or file extension, also when compressed as `.gz`, `.zip`, `.tar.gz` or `.tar.xz`. They compare the datasets by isomorphism:
+by media type or file extension, also when compressed as `.gz`, `.zip`, `.tar.gz` or `.tar.xz`, in UTF-8 or, after a byte order mark, UTF-16. They compare the datasets by isomorphism:
 
 - named graphs are matched by name, and the default graph only with the default graph;
 - one blank node mapping holds across all graphs, blank graph names and triple terms included; a blank node never matches an IRI or a literal;
