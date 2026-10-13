@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FindBugsFilter>
+    <!-- The records hold immutable lists, and the parsed datasets are shared on purpose. -->
+    <Match>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+    <!-- Picocli fills the option fields that start with a collection; SpotBugs does not see them as read. -->
+    <Match>
+        <Class name="be.ugent.idlab.knows.mtr.cli.RunCommand"/>
+        <Bug pattern="URF_UNREAD_FIELD"/>
+    </Match>
+</FindBugsFilter>

@@ -1,0 +1,12 @@
+target/
+dependency-reduced-pom.xml
+pom.xml.versionsBackup
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.DS_Store
+mtr-run/
+report.json
