@@ -114,12 +114,15 @@ public final class Corpora {
         return true;
     }
 
-    /** Returns the cache folder of a corpus: {@code <cache>/<repository>@<commit>}, which holds its cases. */
+    /**
+     * Returns the cache folder of a corpus: {@code <cache>/<repository>@<commit>}, which holds its cases. The cache
+     * path is made absolute and normalized, so {@code ..} resolves the same way on every operating system.
+     */
     public static Path folder(String name, Source source, Path cache) {
         if (source == null || !COMMIT.matcher(source.commit()).matches()) {
             throw new MtrException("corpus " + name + ": the overlay pins no full commit (40 hexadecimal digits)");
         }
-        return cache.resolve(repositoryName(name, source) + "@" + source.commit());
+        return cache.toAbsolutePath().normalize().resolve(repositoryName(name, source) + "@" + source.commit());
     }
 
     private static String repositoryName(String name, Source source) {
@@ -146,8 +149,9 @@ public final class Corpora {
         String prefix = source.path() == null ? "" : source.path().replaceAll("^/+|/+$", "") + "/";
         Path partial = null;
         try {
-            Files.createDirectories(cache);
-            partial = Files.createTempDirectory(cache, target.getFileName() + ".partial-");
+            Path folder = Objects.requireNonNull(target.getParent());
+            Files.createDirectories(folder);
+            partial = Files.createTempDirectory(folder, target.getFileName() + ".partial-");
             try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
                     .proxy(ProxySelector.getDefault()).connectTimeout(Duration.ofSeconds(30)).build();
                     InputStream body = send(client, archive, name)) {

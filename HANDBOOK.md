@@ -122,7 +122,8 @@ ordinary `Path`s there too (the case runner copies adaptation files from it into
 top folder), unpacks the files under `source.path` into a temporary folder in the cache, and renames that folder to
 `<cache>/<repository>@<commit>`. The cache therefore never holds a partial corpus, a folder that exists is complete,
 and two runs that fetch at the same time both end with one complete folder. An archive entry that points outside its
-folder fails the fetch. The cache is `--cache`, else `$MTR_CACHE`, else `~/.cache/mapping-test-runner`; CI sets
+folder fails the fetch. `Corpora.folder` normalizes the cache path first, because Linux resolves `..` on disk and fails
+when the folder before it does not exist yet, while Windows removes `..` from the text of the path. The cache is `--cache`, else `$MTR_CACHE`, else `~/.cache/mapping-test-runner`; CI sets
 `MTR_CACHE` inside the project, because GitLab caches only paths there. A built-in name on `--corpus` takes precedence
 over a folder of that name.
 

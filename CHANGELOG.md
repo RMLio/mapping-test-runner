@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Fixed
+- A cache path with `..` through a folder that does not exist yet works on Linux too.
+
 ## [0.1.1] - 2026-10-13
 
 ### Changed
