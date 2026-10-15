@@ -10,10 +10,13 @@ import be.ugent.idlab.knows.mtr.corpus.ExpectedOutput;
 import be.ugent.idlab.knows.mtr.engine.EngineAdapter;
 import be.ugent.idlab.knows.mtr.engine.RunRequest;
 import be.ugent.idlab.knows.mtr.engine.RunResult;
+import be.ugent.idlab.knows.mtr.engine.StreamRun;
 import be.ugent.idlab.knows.mtr.service.ServiceException;
 import be.ugent.idlab.knows.mtr.service.Services;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.io.OutputStream;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -38,10 +41,12 @@ import java.util.stream.Stream;
  */
 public final class CaseRunner {
     private static final int MAX_EXTRA_FILES = 50;
+    private static final Duration POLL = Duration.ofMillis(200);
 
     private final EngineAdapter engine;
     private final Path runDir;
     private final Duration timeout;
+    private final Duration quiet;
     private final String variant;
     private final Expectations expectations;
     private final Services services;
@@ -52,15 +57,17 @@ public final class CaseRunner {
      * @param engine       the engine to run
      * @param runDir       the folder for the working copies and outputs of the cases
      * @param timeout      the time the engine gets per case
+     * @param quiet        how long the output of a stream case stays unchanged before the engine is stopped
      * @param variant      the engine variant, or null
      * @param expectations the engine's known failures
      * @param services     the services that cases can require
      */
-    public CaseRunner(EngineAdapter engine, Path runDir, Duration timeout, String variant,
+    public CaseRunner(EngineAdapter engine, Path runDir, Duration timeout, Duration quiet, String variant,
             Expectations expectations, Services services) {
         this.engine = engine;
         this.runDir = runDir.toAbsolutePath();
         this.timeout = timeout;
+        this.quiet = quiet;
         this.variant = variant;
         this.expectations = expectations;
         this.services = services;
@@ -86,9 +93,6 @@ public final class CaseRunner {
         String unavailable = services.unavailable(c.requires());
         if (unavailable != null) {
             return base.withMessage("requirement unavailable: " + unavailable);
-        }
-        if (c.stream() != null) {
-            return base.withMessage("requirement unavailable: stream harness");
         }
         try {
             return execute(corpus, c, expectation);
@@ -122,8 +126,11 @@ public final class CaseRunner {
         long durationMs;
         try (Services.Lease lease = services.open(c.requires(), work)) {
             substitute(request.mapping(), lease.placeholders());
+            if (c.stream() != null) {
+                lease.feed(c.stream(), work);
+            }
             long start = System.nanoTime();
-            result = engine.run(request);
+            result = c.stream() == null ? engine.run(request) : runStream(request, c);
             durationMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
         } catch (ServiceException e) {
             return CaseResult.of(corpus, c, expectation, Outcome.FAILED).withMessage(e.getMessage());
@@ -195,6 +202,73 @@ public final class CaseRunner {
         Outcome outcome = problems.isEmpty() ? Outcome.PASSED : Outcome.FAILED;
         return CaseResult.of(corpus, c, expectation, outcome)
                 .withDetails(0, String.join("; ", problems), duplicates, diffs.toString().stripTrailing(), List.of());
+    }
+
+    /**
+     * Runs a stream case: the engine is stopped once it has written output that then stays unchanged for the quiet
+     * period. Without output, or with output that still changes, the run ends at the timeout.
+     */
+    private RunResult runStream(RunRequest request, Case c) {
+        StreamRun run = engine.start(request);
+        try {
+            long start = System.nanoTime();
+            String state = "";
+            long changed = start;
+            while (true) {
+                RunResult ended = run.ended();
+                if (ended != null) {
+                    return ended;
+                }
+                long now = System.nanoTime();
+                String current = outputState(request, c);
+                if (current != null && !current.equals(state)) {
+                    state = current;
+                    changed = now;
+                } else if (!state.isEmpty() && now - changed >= quiet.toNanos()) {
+                    return RunResult.completed();
+                }
+                if (now - start >= timeout.toNanos()) {
+                    return RunResult.timeout(state.isEmpty() ? "no output after " + timeout.toSeconds() + " s"
+                            : "the output did not stay unchanged for " + quiet.toMillis() + " ms within "
+                                    + timeout.toSeconds() + " s");
+                }
+                Thread.sleep(POLL.toMillis());
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new MtrException("interrupted while running case " + c.id(), e);
+        } finally {
+            run.stop();
+        }
+    }
+
+    /**
+     * Returns the size of every file in the default output folder and of every expected logical target, an empty
+     * string while they hold no bytes, or null when a file changed while it was read (an engine renames its part
+     * files). A size is read through an open channel: Windows reports the size of a file that another process writes
+     * to late in its directory entry.
+     */
+    private static String outputState(RunRequest request, Case c) {
+        StringBuilder state = new StringBuilder();
+        long bytes = 0;
+        try {
+            List<Path> files = new ArrayList<>();
+            try (Stream<Path> walk = Files.walk(Objects.requireNonNull(request.outputFile().getParent()))) {
+                walk.filter(Files::isRegularFile).forEach(files::add);
+            }
+            c.expectedOutputs().stream().filter(o -> !o.defaultOutput()).map(o -> request.workDir().resolve(o.file()))
+                    .filter(Files::isRegularFile).forEach(files::add);
+            for (Path file : files) {
+                try (FileChannel channel = FileChannel.open(file)) {
+                    long size = channel.size();
+                    bytes += size;
+                    state.append(file).append(' ').append(size).append('\n');
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            return null;
+        }
+        return bytes == 0 ? "" : state.toString();
     }
 
     /** Replaces the placeholders of the services in the working copy of the mapping, the longest name first. */

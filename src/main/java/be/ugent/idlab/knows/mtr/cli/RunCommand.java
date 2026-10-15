@@ -90,6 +90,11 @@ public final class RunCommand implements Callable<Integer> {
             description = "The time the engine gets per case: a number with ms, s or m (default: ${DEFAULT-VALUE}).")
     private String timeout;
 
+    @Option(names = "--stream-quiet", defaultValue = "5s", paramLabel = "<duration>",
+            description = "How long the output of a stream case stays unchanged before the engine is stopped"
+                    + " (default: ${DEFAULT-VALUE}).")
+    private String streamQuiet;
+
     @Option(names = "--out", defaultValue = "report.json", paramLabel = "<report.json>",
             description = "Where to write the report (default: ${DEFAULT-VALUE}).")
     private Path out;
@@ -103,7 +108,8 @@ public final class RunCommand implements Callable<Integer> {
         PrintWriter stdout = spec.commandLine().getOut();
         PrintWriter stderr = spec.commandLine().getErr();
         boolean failOnUnexpectedPass = parseUnexpectedPass();
-        Duration limit = parseDuration(timeout);
+        Duration limit = parseDuration("--timeout", timeout);
+        Duration quiet = parseDuration("--stream-quiet", streamQuiet);
         if (jobs < 1) {
             throw new MtrException("--jobs must be at least 1");
         }
@@ -125,7 +131,7 @@ public final class RunCommand implements Callable<Integer> {
         AtomicInteger done = new AtomicInteger();
         List<CaseResult> results = new ArrayList<>();
         try (Services services = Services.standard(offline)) {
-            Runner runner = new Runner(new CaseRunner(adapter, runDir, limit, variant, known, services), jobs);
+            Runner runner = new Runner(new CaseRunner(adapter, runDir, limit, quiet, variant, known, services), jobs);
             selected.forEach((loaded, cases) -> results.addAll(runner.run(loaded.name(), cases, result -> {
                 synchronized (stderr) {
                     stderr.println("[" + done.incrementAndGet() + "/" + total + "] " + result.id() + " "
@@ -206,15 +212,15 @@ public final class RunCommand implements Callable<Integer> {
         };
     }
 
-    private static Duration parseDuration(String text) {
+    private static Duration parseDuration(String option, String text) {
         Matcher matcher = DURATION.matcher(text.trim());
         if (!matcher.matches()) {
-            throw new MtrException("--timeout must be a number with ms, s or m, got '" + text + "'");
+            throw new MtrException(option + " must be a number with ms, s or m, got '" + text + "'");
         }
         long amount = Long.parseLong(matcher.group(1));
         String unit = matcher.group(2) == null ? "s" : matcher.group(2);
         if (amount == 0) {
-            throw new MtrException("--timeout must be positive, got '" + text + "'");
+            throw new MtrException(option + " must be positive, got '" + text + "'");
         }
         return switch (unit) {
             case "ms" -> Duration.ofMillis(amount);

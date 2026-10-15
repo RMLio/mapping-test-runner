@@ -1,0 +1,3 @@
+<http://example.com/Venus> <http://xmlns.com/foaf/0.1/name> "Venus" .
+<http://example.com/Mars> <http://xmlns.com/foaf/0.1/name> "Mars" .
+<http://example.com/Jupiter> <http://xmlns.com/foaf/0.1/name> "Jupiter" .

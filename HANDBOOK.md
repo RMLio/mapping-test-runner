@@ -37,8 +37,11 @@ Where things live:
 - `CHANGELOG.md`: Keep a Changelog format, Semantic Versioning.
 - `pom.xml`: the Maven build; the `release` profile publishes the runnable jar to Maven Central.
 - `src/main/java/be/ugent/idlab/knows/mtr/`: the source.
-- `src/main/resources/corpora/`: the built-in corpora, an overlay per kg-construct suite, and their adaptation files.
-- `engines/`: the engine files of MappingWeaver and rmlmapper.
+- `src/main/resources/corpora/`: the built-in corpora, an overlay per kg-construct suite, and their adaptation files;
+  `proposed.yaml` and `proposed/` hold the cases the runner proposes upstream.
+- `engines/`: the engine file of rmlmapper, a frozen engine. An engine that is developed keeps its engine file in its own
+  repository (MappingWeaver: `conformance/mappingweaver.yaml`), so a change of its command line and of its expectations
+  goes in one merge request.
 - `src/test/java/be/ugent/idlab/knows/mtr/`: JUnit 5 tests, with a fake engine (`FakeEngine`) and corpus builders (`Fixture`).
 - `spotbugs-exclude.xml`: the SpotBugs patterns that are accepted, with the reason.
 - `.gitlab-ci.yml`: GitLab CI (CHANGELOG check, Javadoc check, tests, Maven Central deploy).
@@ -46,14 +49,14 @@ Where things live:
 
 ## Agent request contract (for AI agents/LLMs)
 
-<!-- software-handbook contract: 2026-10-13 -->
+<!-- software-handbook contract: 2026-10-14 -->
 
 Every implementation request handled by an AI agent/LLM follows these constraints:
 
 - If the request is a feature or bugfix:
   - fix the specific failing case or issue named in the request;
   - preserve existing passing behavior unless explicitly asked not to;
-  - add or update a regression test when needed.
+  - cover the change with a test: extend an existing test where one fits, add one only where none does, and remove the tests of removed or deprecated behavior.
 - Leave staging and committing to the maintainer. Edit staged files freely: the maintainer stages what they reviewed, so the unstaged diff shows the new changes.
 - Make one coherent patch per request: everything the request needs (code, tests, docs, changelog) and nothing unrelated. A documentation error found along the way is fixed in the same patch.
 - Leave the code leaner after every request: remove what the change makes redundant (duplicate tests, parameters and options that no longer do anything, helpers that duplicate each other, comments that only repeat the code), and reuse shared functionality instead of adding a local variant. Use compiler warnings (`mvn compile`), SpotBugs (`mvn compile spotbugs:check`, see Build and test) and IDE inspection to find unused code, and keep Javadoc valid, because CI runs a Javadoc check.
@@ -83,17 +86,17 @@ All source is under `be.ugent.idlab.knows.mtr`. A run flows from `corpus` throug
 | --- | --- |
 | (root) | `Main` (the picocli root command `mtr`, exit status 2 for `MtrException`), `MtrException` (a usage or infrastructure error), `Version` (the build version, filtered into `mtr.properties`), `YamlConfig` (reads YAML and rejects unknown keys and duplicate keys), `CsvFiles` (opens the CSV files of `metadata.csv` and the expectations file). |
 | `cli` | One class per subcommand: `FetchCommand`, `RunCommand`, `ReportCommand`, `DiffCommand`, `CompareCommand`, `CompareOutputCommand`, `ExportCommand`. They parse options and call the other packages. |
-| `corpus` | The case model: `Case` (a record built from a `metadata.csv` row and the overlay), `ExpectedOutput`, `CaseInput`, `Adaptation`, `StreamFeed`, `Source`. `MetadataReader` and `OverlayReader` read the files; `Requirements` derives the services a mapping needs; `Corpus` loads a folder, selects cases by glob and checks that case folders and mappings exist; `Corpora` knows the built-in corpora, the cache, and fetches them. |
-| `service` | `Service` (one service, reserved per case as a `Session` with placeholders), `Database` (MySQL, PostgreSQL or SQL Server in Docker through Testcontainers), `Services` (the services of a run by name, the internet and the stream services among them). |
-| `engine` | `EngineAdapter` (`name()`, `version()`, `run(RunRequest)`), `RunRequest`, `RunResult` (`COMPLETED`, `FAILED`, `TIMEOUT`) and `CommandAdapter`, the only implementation: it runs a command template. |
+| `corpus` | The case model: `Case` (a record built from a `metadata.csv` row and the overlay), `ExpectedOutput`, `CaseInput`, `Adaptation`, `StreamFeed` (the messages of a stream case), `Source`. `MetadataReader` and `OverlayReader` read the files; `Requirements` derives the services a mapping needs; `Corpus` loads a folder, selects cases by glob and checks that case folders and mappings exist; `Corpora` knows the built-in corpora, the cache, and fetches them. |
+| `service` | `Service` (one service, reserved per case as a `Session` with placeholders and a feed), `ReservedService` (a service that serves one case at a time, its resource started at the first case), `Database` (MySQL, PostgreSQL or SQL Server in Docker through Testcontainers), `Kafka` (a broker in Docker), `WebSocket` (a server in the runner's JVM), `Services` (the services of a run by name, the internet among them). |
+| `engine` | `EngineAdapter` (`name()`, `version()`, `run(RunRequest)` for a static case, `start(RunRequest)` for a stream case), `StreamRun` (a running engine: `ended()`, `stop()`), `RunRequest`, `RunResult` (`COMPLETED`, `FAILED`, `TIMEOUT`) and `CommandAdapter`, the only implementation: it runs a command template. |
 | `compare` | `RdfFiles` (reads files and archives into a Jena dataset), `RdfFormats` (media types and extensions to syntaxes), `DatasetComparator` and `Comparison`. |
 | `run` | `CaseRunner` (runs and judges one case, with its services reserved), `Runner` (several cases in parallel), `Outcome`, `Verdict`, `Expectation`, `Expectations`, `CaseResult`, `Report` and `ReportFiles` (`report.json`). |
 | `report` | `MarkdownReport`, `JUnitReport`, `ReportDiff` (also behind `compare`), `ImplementationReport`. |
 
 Design choices:
 
-- **`EngineAdapter` has one method that does work.** A stream case needs a running job that the runner feeds and then stops; that harness is a later addition, and its methods join the interface when something uses them.
-- **`StreamFeed` is read and kept** by the overlay reader, so the overlay format is stable. A stream case is skipped with a reason.
+- **The case runner decides when a stream job is done.** `EngineAdapter.start` only starts the engine, and `StreamRun` only reports whether it ended and stops it, so every adapter gets the same stopping rule ([Running a case](#running-a-case)).
+- **A service gets a stream's messages before the engine starts** (`Session.feed`), so no service has to know when an engine is ready to read ([Services](#services)).
 - **One way to load a corpus.** `Corpus.load(dir, overlay)` loads a folder; `Corpora.load(name, cache, offline)` resolves a built-in name into its cache folder and overlay and then calls it.
 - **Files are strict about their shape.** The YAML readers reject unknown and duplicate keys, the engine file rejects unknown placeholders, and `--set` rejects names the engine file does not define, so a typo fails at load time and never silently changes a run.
 - **Records everywhere.** The model types are immutable records of immutable lists, so the SpotBugs `EI_EXPOSE_REP` patterns are excluded.
@@ -102,12 +105,12 @@ Design choices:
 ## Build and test
 
 - `mvn verify` compiles, runs the unit and end-to-end tests and builds the runnable jar. The tests need no network and no Docker. They run in about half a minute, mostly in the end-to-end tests that start a JVM per case.
-- `mvn test -Dtest=DatabaseTest -Dmtr.docker=true` also starts the three databases in Docker and seeds them the way the io-registry cases do. It pulls about 2 GB of images the first time, so it runs only on request: after a change to `Database`, and before a release.
+- `mvn test -Dtest=DatabaseTest,KafkaTest -Dmtr.docker=true` also starts the three databases and the Kafka broker in Docker, seeds the databases the way the io-registry cases do, and feeds Kafka the way a stream case does. It pulls about 2.5 GB of images the first time, so it runs only on request: after a change to `Database` or `Kafka`, and before a release.
 - `mvn compile spotbugs:check` runs SpotBugs with `spotbugs-exclude.xml`. The excluded patterns are `EI_EXPOSE_REP` and `EI_EXPOSE_REP2` (records of immutable values) and `URF_UNREAD_FIELD` in `RunCommand` (picocli fills the option fields that start with a collection). No formatter is configured.
 - `mvn -Prelease verify -DskipTests -Dgpg.skip` builds what a release deploys: the jar, the sources jar and the Javadoc jar. `mvn -Prelease javadoc:javadoc` is the Javadoc check of CI.
 - The shade plugin replaces the main artifact by the shaded jar (`Main-Class` is `be.ugent.idlab.knows.mtr.Main`, `Multi-Release: true`, service files merged). A leftover `target/*-shaded.jar` is a build copy, which is not deployed. The deployed `pom.xml` is the dependency-reduced pom.
-- Tests: `DatasetComparatorTest` (one test per comparison rule) and `RdfFilesTest` (every syntax, media types, compression) cover `compare`; `CorpusTest` covers the readers, including the upstream mistakes; `RequirementsTest` the derivation of services; `CorporaTest` the built-in overlays and `fetch`, against an HTTP server in the test that serves a GitHub-style archive; `CaseRunnerServicesTest` the reservation, seeding and placeholders with a stand-in database; `CommandAdapterTest`, `ExpectationsTest` and `ReportRenderingTest` cover their packages; `CommandLineTest` covers the exit statuses of the small commands; `RunCommandTest` runs `mtr run` on a corpus built in a temporary folder, with `FakeEngine`.
-- `FakeEngine` (test sources) is an engine whose mapping is a script of directives (and `#` comments) (copy a file to the default output, write logical targets, fail, sleep, leave an `.inprogress` file). The tests launch it through a command adapter file, with the JVM and the class folder of the running test as variables. `Fixture` writes small corpora.
+- Tests: `DatasetComparatorTest` (one test per comparison rule) and `RdfFilesTest` (every syntax, media types, compression) cover `compare`; `CorpusTest` covers the readers, including the upstream mistakes; `RequirementsTest` the derivation of services; `CorporaTest` the built-in overlays and `fetch`, against an HTTP server in the test that serves a GitHub-style archive; `CaseRunnerServicesTest` the reservation, seeding and placeholders with a stand-in database; `StreamCaseTest` the stream cases against the WebSocket server, with the fake engine as the stream job; `CommandAdapterTest`, `ExpectationsTest` and `ReportRenderingTest` cover their packages; `CommandLineTest` covers the exit statuses of the small commands; `RunCommandTest` runs `mtr run` on a corpus built in a temporary folder, with `FakeEngine`.
+- `FakeEngine` (test sources) is an engine whose mapping is a script of directives (and `#` comments) (copy a file to the default output, write logical targets, fail, sleep, leave an `.inprogress` file, listen to a WebSocket server). The tests launch it through a command adapter file, with the JVM and the class folder of the running test as variables. `Fixture` writes small corpora.
 - The build runs on Windows and Linux. `.gitattributes` keeps LF line endings in the repository.
 
 ## Corpora
@@ -127,12 +130,19 @@ when the folder before it does not exist yet, while Windows removes `..` from th
 `MTR_CACHE` inside the project, because GitLab caches only paths there. A built-in name on `--corpus` takes precedence
 over a folder of that name.
 
+`proposed` is the corpus of the cases the runner proposes upstream, while upstream lacks them. Its overlay has no
+`source`, and its cases are in the jar (`corpora/proposed/`, with a `metadata.csv` in the format of the suite they are
+proposed for), so `Corpora.load` reads them there and `fetch` has nothing to download. A case moves out once upstream
+has it and the pin of its suite includes it. It holds `RMLIOREGTC0013a`, a WebSocket case for rml-io-registry in the form
+of its Kafka case `RMLIOREGTC0009a`, with two messages and an `@base` for its relative IRIs.
+
 Choices per corpus (the overlays say what upstream lacks; everything else is derived):
 
 - `rml-io` `RMLSTC0006a` names `$CONNECTIONDSN`, `$USERNAME` and `$PASSWORD` but no database and no `resource.sql`. Its adaptation adds a `resource.sql` that loads its `Friends.csv` into MySQL (`id` and `age` as `INTEGER`, so `age` maps to `xsd:integer` as the expected output says), and the overlay requires `mysql`. The engine infers the driver from the DSN.
-- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed (`student.json` as one message on `topic`) for the stream harness. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output.
+- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed: `student.json` as one message on `topic`; the runner has no MQTT broker, so `0010a` is skipped. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output.
 - `rml-io` `RMLTTC0004a`, `b`, `e`, `f` and `g` expect a JSON-LD, N3, RDF/JSON, RDF/XML or Turtle target, but `metadata.csv` gives `application/n-quads` as its format; their adaptations list the outputs without a format, so the files are read by their extension. `rml-io-registry` `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL, and `RMLIOREGTC0006h` names MySQL's driver for its SQL Server seed; their adaptations replace the seed and the mapping.
 - `rml-io` `RMLSTC0009a` flags a CSV with a quoted header line as an error, but ships its output; RFC 4180 and the CSVW tabular model read the quotes as syntax, so its adaptation makes it a positive case.
+- `rml-io` `RMLTTC0005a`, `b` and `RMLTTC0006b`–`e` put `rml:encoding` or `rml:compression` on the Logical Target. The spec moved both to the Target in rml-io#44 (2024-03), where its ontology, shapes and examples have them; the cases date from 2023. Their adaptations put the property inside `rml:target [ … ]`.
 - Deferred until upstream fixes them, because no engine can pass them: `rml-core` `RMLTC0027b-JSON` (its expected output has IRIs with a space, which N-Quads forbids), `rml-io-registry` `RMLIOREGTC0004l`, `0005l` and `0006l` (the query selects a column the table lacks) and `RMLIOREGTC0006h` (it expects an error that SQL Server's case-insensitive default collation does not raise; its adaptation stays for when the deferral ends).
 - An adaptation names its upstream issue (`issue`) once it is filed, and is deleted once the pin moves past the fix; a deferral names its issue in its reason.
 - The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLIOREGTC0006c` is an error case that also names an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
@@ -148,10 +158,11 @@ so an IRI template or a vocabulary IRI is never mistaken for a download. The ove
 set; the case's list is sorted.
 
 `Services.standard` holds one `Service` per name. `unavailable()` says why a service cannot be used (no Docker,
-`--offline`, no stream harness yet), and the case is skipped with that reason. `open(workDir)` reserves the service for
+`--offline`, MQTT, which is out of scope), and the case is skipped with that reason. `open(workDir)` reserves the service for
 one case and returns a `Session` with the placeholders of the mapping; `Services.open` reserves a case's services in name
 order, so cases that need several never wait for each other in a cycle. The session is held while the engine runs and
-released before judging.
+released before judging. A stream case hands its messages to the sessions (`Lease.feed`, one message per file of the
+feed, read from the working copy) after the placeholders are filled in and before the engine starts.
 
 `Database` starts its container through Testcontainers at the first case that needs it and stops it at the end of the
 run. One case at a time holds it: the upstream seeds create tables with fixed names, so cases that share a database
@@ -163,29 +174,68 @@ logs a `NullPointerException` at ERROR for every script, when it closes the dele
 statements in one batch without `;` (the `EXEC sp_msforeachtable` lines), which T-SQL accepts. A seed that fails is a
 `ServiceException`, and the case `failed`: the fault is in the case, and an overlay adaptation fixes it.
 
+The stream services serve one case at a time, like a database: the upstream mappings name `localhost` and the
+default port (`kafka://localhost/<topic>`), and the next case must not read the previous one's messages. The session's
+placeholder is that prefix, `kafka://localhost/` or `ws://localhost/`, and its value is the address of the running
+service, so a mapping reaches it on any port and host. `Database`, `Kafka` and `WebSocket` share this lifecycle through
+`ReservedService`: the resource starts at the first case that needs it, a session holds the reservation, and the
+resource stops at the end of the run.
+
+- **`Kafka`** runs `apache/kafka` through Testcontainers, in the version of the Kafka client (`kafka.version`). A
+  session deletes every topic; the feed creates the case's topic with one partition, so the messages keep their order
+  (retrying while the broker still removes the previous case's topic of that name), and publishes them, waiting for
+  each acknowledgement. The feed is on the topic before the engine starts. The runner cannot
+  see when an engine has subscribed: Flink's `KafkaSource` assigns itself the partitions without joining a consumer
+  group. Publishing first leaves no race, and the topic holds the whole stream of the case, which an engine reads from
+  its start. The jar leaves out the Kafka client's compression codecs (zstd, lz4, snappy), since the feed is
+  uncompressed.
+- **`WebSocket`** is a plain `ws` Java-WebSocket server in the runner's JVM, so it needs no Docker. It listens on a
+  free port of the loopback address, and the mapping names that address (`ws://127.0.0.1:<port>/`): `localhost` may
+  resolve to IPv6 first. Every client that connects, on any path, gets the messages of the current feed as text frames,
+  in order; the connection stays open. Closing the session closes the connections. A `wss` case would need TLS; no
+  case has one.
+
 Database facts the setup depends on:
 
 - **Credentials.** The upstream mappings log in as `root` with an empty password (MySQL), `postgres` with an empty password or `password` (PostgreSQL; `RMLIOREGTC0005d` uses `password`), and `sa` with `YourSTRONG!Passw0rd;` (SQL Server; the `;` is part of the password). PostgreSQL uses trust authentication, so every password works; its container still gets a password, because the image refuses to start without one unless trust is set, and Testcontainers checks the connection with it.
 - **SQL Server's database.** The seeds start with `USE TestDB`, and the engine must land in it too, so the engine's URL is the container URL plus `;databaseName=TestDB`. The container accepts the SQL Server Developer license (`acceptLicense()`), as rmlmapper's own tests do; the README says so.
 - **Images** are pinned by major version (`mysql:8.4`, `postgres:17`, SQL Server `2022-latest`), so a new major version is a deliberate change.
 - **JDBC drivers.** The runner seeds through JDBC and Testcontainers checks readiness through JDBC, so the jar contains the MySQL, PostgreSQL and SQL Server drivers. MySQL Connector/J is GPL with the Universal FOSS Exception, which allows its distribution with this MIT-licensed jar.
-- `simplelogger.properties` sets the Testcontainers and docker-java loggers to `warn`, so a run's stderr shows the progress lines.
+- `simplelogger.properties` sets the Testcontainers, docker-java, Kafka client and Java-WebSocket loggers to `warn`, so a run's stderr shows the progress lines.
 
 ## Running a case
 
 `CaseRunner` runs one case; `Runner` runs a list of them on a thread pool (`--jobs`).
 
-1. **Decide whether to run.** A case that the expectations mark `inapplicable` is not run. A case that the overlay defers, whose service is unavailable, or that is a stream case is skipped with the reason.
+1. **Decide whether to run.** A case that the expectations mark `inapplicable` is not run. A case that the overlay defers, or whose service is unavailable, is skipped with the reason.
 2. **Prepare the working copy** in `<run-dir>/<id>/work`: the case folder without any expected output file (the upstream ones and the adapted ones), then the adaptation files. An engine can never pass by leaving the expected file in place. The default output goes to `<run-dir>/<id>/out`, outside the working directory, so it cannot clash with the files of the case. Then **reserve the services** ([Services](#services)) and replace their placeholders in the working copy of the mapping, the longest name first (`$CONNECTIONDSN` before `CONNECTIONDSN`).
-3. **Call the adapter** with the working directory as the current directory. The serialization is `ntriples` for a case that expects an N-Triples default output and `nquads` otherwise; the default output file is `default.nt` or `default.nq` accordingly.
+3. **Call the adapter** with the working directory as the current directory; a stream case first gets its feed, and then runs as described below. The serialization is `ntriples` for a case that expects an N-Triples default output and `nquads` otherwise; the default output file is `default.nt` or `default.nq` accordingly.
 4. **Collect the output.** The default output is a file, or a folder whose regular files are concatenated recursively in sorted order, with a newline added after a part that lacks one (MappingWeaver's `toFile -o out` writes `out/<date-bucket>/part-…`). One engine run is one RDF document, so the concatenation is read as one document and a blank node label is shared across part files. Hidden and marker files (a name or folder starting with `.` or `_`, such as `_SUCCESS` or `.part-0.crc`) hold no output and are skipped, after the check for incomplete part files. An expected logical target is read from the working directory at its relative path. Files the engine wrote beyond these are listed in the report (at most 50), and are not judged.
 5. **Judge** ([Outcomes and expectations](#outcomes-and-expectations)).
+
+A **stream case** (a `stream` entry in the overlay) reads an unbounded source, so its engine runs until it is stopped.
+The case runner starts it (`EngineAdapter.start`) and checks every 200 ms whether it ended and what it wrote: the size
+of every file in the default output folder and of every expected logical target, read through an open channel (Windows
+updates the size in a file's directory entry late while another process writes to it). Once output exists and stays
+unchanged for the quiet period (`--stream-quiet`, 5 s by default), the engine is stopped and the output judged. A scan
+that fails because the engine renamed a file meanwhile counts as no reading. An engine that ends by itself is judged by
+its exit status, as a static run. Without output, or with output that still changes, the run ends at the timeout.
+
+The runner judges only quiet output: output that matches early can still gain wrong or duplicate triples, which a stop
+at the first match would never see. The quiet period starts once there is output, because a JVM engine such as
+MappingWeaver needs seconds to start before it writes anything; a stream case that expected empty output would
+therefore always reach the timeout, and no case does.
+
+Stopping an engine (a stream case, a timeout, an interrupted run) asks the process to end and kills it, with its child
+processes, after 5 s. The grace lets shutdown hooks complete the output, such as a file sink that commits its part
+files on close; on Windows `Process.destroy` ends the process at once. A part file left unfinished makes the case
+`error`, as for any case.
 
 Rationale and details:
 
 - A case id is also a folder name: the reader accepts letters, digits, `_`, `-` and `.` (not as the first character) and rejects any other id with a message that names the row.
 - The command adapter runs the command without a shell, so no quoting rules apply. A `--set` value that names an existing file relative to the current directory becomes absolute: the command runs in the case's working copy, where `--set jar=engines/x.jar` would name nothing, and every error case would then pass on the engine's failure to start. Stdout and stderr go to `stdout.log` and `stderr.log` in the case folder; the failure message is the last 20 lines of stderr (at most 2000 characters).
-- A run that is interrupted (the run stops because another case failed) also kills the engine and its child processes, then ends with an infrastructure error.
+- A run that is interrupted (the run stops because another case failed) also stops the engine and its child processes, then ends with an infrastructure error.
 - The version command of an engine file must exit 0 within 30 s; its version is the first non-blank line of stdout (stderr is discarded). Otherwise loading the engine file fails with exit status 2.
 - A run that exceeds the timeout is killed together with its child processes and reported as `timeout`, also for error cases: a missing failure report within the time is not an error report.
 - A case folder or mapping that does not exist, a command that cannot start and an unreadable `metadata.csv` are infrastructure problems: the run stops with exit status 2.
@@ -234,8 +284,8 @@ What was found about Jena 6.2 (the version of the build), which the rules depend
 | `failed` | the outputs differ, or an expected file is missing or unreadable, or the output is unreadable |
 | `error` | not an error case, and the engine failed or crashed, or left an incomplete part file |
 | `no-error` | an error case where the engine completed (empty output counts as completed) |
-| `timeout` | the engine did not finish in time |
-| `skipped` | a requirement is unavailable, the overlay defers the case, or it is a stream case |
+| `timeout` | the engine did not finish in time; for a stream case: no output, or output that still changed |
+| `skipped` | a requirement is unavailable, or the overlay defers the case |
 | `inapplicable` | the expectations declare the case out of scope; it is not run |
 
 An error case passes when the engine reports a failure, whatever it wrote and whatever the failure was: the

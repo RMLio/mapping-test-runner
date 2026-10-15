@@ -149,7 +149,7 @@ class RunCommandTest {
         assertTrue(incomplete.message().contains("incomplete part file"), incomplete.message());
         assertEquals(Outcome.PASSED, result(report, "EMPTY-1").outcome(), "an empty expected output matches a missing one");
         assertEquals(Outcome.SKIPPED, result(report, "REQ-1").outcome());
-        assertEquals("requirement unavailable: mqtt (the runner has no stream harness yet)",
+        assertEquals("requirement unavailable: mqtt (the runner has no MQTT broker)",
                 result(report, "REQ-1").message());
         CaseResult deferred = result(report, "DEFER-1");
         assertEquals(Outcome.SKIPPED, deferred.outcome());

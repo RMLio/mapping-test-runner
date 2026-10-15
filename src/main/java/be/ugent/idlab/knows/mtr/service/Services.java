@@ -1,5 +1,8 @@
 package be.ugent.idlab.knows.mtr.service;
 
+import be.ugent.idlab.knows.mtr.corpus.StreamFeed;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -24,8 +27,8 @@ public final class Services implements AutoCloseable {
     }
 
     /**
-     * Returns the services of a run: the databases in Docker, and the internet unless the run is offline. The stream
-     * services are unavailable until the runner has a stream harness.
+     * Returns the services of a run: the databases and the Kafka broker in Docker, the WebSocket server, and the
+     * internet unless the run is offline. MQTT is out of scope, so its cases are skipped.
      *
      * @param offline whether the cases that need the internet are skipped
      * @return the services
@@ -37,9 +40,9 @@ public final class Services implements AutoCloseable {
         services.put("postgresql", Database.postgresql(docker));
         services.put("sqlserver", Database.sqlserver(docker));
         services.put("internet", new Fixed(offline ? "--offline" : null));
-        for (String stream : List.of("kafka", "websocket", "mqtt")) {
-            services.put(stream, new Fixed("the runner has no stream harness yet"));
-        }
+        services.put("kafka", new Kafka(docker));
+        services.put("websocket", new WebSocket());
+        services.put("mqtt", new Fixed("the runner has no MQTT broker"));
         return new Services(services);
     }
 
@@ -99,6 +102,27 @@ public final class Services implements AutoCloseable {
             return placeholders;
         }
 
+        /**
+         * Hands the messages of a stream case to the services, before the engine starts.
+         *
+         * @param feed    the feed of the case
+         * @param workDir the working copy of the case, which holds the message files
+         * @throws ServiceException when a message file cannot be read or a service cannot publish the messages
+         */
+        public void feed(StreamFeed feed, Path workDir) throws ServiceException {
+            List<byte[]> messages = new ArrayList<>();
+            for (String file : feed.messages()) {
+                try {
+                    messages.add(Files.readAllBytes(workDir.resolve(file)));
+                } catch (IOException e) {
+                    throw new ServiceException("cannot read the stream message " + file + ": " + e.getMessage(), e);
+                }
+            }
+            for (Service.Session session : sessions) {
+                session.feed(feed.topic(), messages);
+            }
+        }
+
         @Override
         public void close() {
             for (int i = sessions.size() - 1; i >= 0; i--) {
@@ -123,17 +147,7 @@ public final class Services implements AutoCloseable {
 
         @Override
         public Session open(Path workDir) {
-            return new Session() {
-                @Override
-                public Map<String, String> placeholders() {
-                    return Map.of();
-                }
-
-                @Override
-                public void close() {
-                    // nothing was reserved
-                }
-            };
+            return Map::of;
         }
 
         @Override

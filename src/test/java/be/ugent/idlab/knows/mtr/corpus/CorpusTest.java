@@ -141,7 +141,7 @@ class CorpusTest {
                 defaults: {base-iri: "http://example.com/"}
                 cases:
                   A: {requires: [mysql, internet]}
-                  B: {requires: [kafka], stream: {topic: topic, messages: student.json, split: json-array}}
+                  B: {requires: [kafka], stream: {topic: topic, messages: student.json}}
                   C: {deferred: "live DBpedia endpoint (L6)"}
                 """);
         Corpus corpus = Corpus.load(dir, overlay);
@@ -150,7 +150,7 @@ class CorpusTest {
                 corpus.source());
         assertNull(corpus.reportModule());
         assertEquals(List.of("internet", "mysql"), corpus.cases().get(0).requires(), "sorted by name");
-        assertEquals(new StreamFeed("topic", List.of("student.json"), "json-array"), corpus.cases().get(1).stream());
+        assertEquals(new StreamFeed("topic", List.of("student.json")), corpus.cases().get(1).stream());
         assertEquals("live DBpedia endpoint (L6)", corpus.cases().get(2).deferred());
     }
 
@@ -173,6 +173,7 @@ class CorpusTest {
                 "name: n\ncases:\n  A: {adaptation: {error: true}}\n",
                 "name: n\ncases:\n  A: {adaptation: {reason: r, files: missing-folder}}\n",
                 "name: n\ncases:\n  A: {stream: {topics: t}}\n",
+                "name: n\ncases:\n  A: {stream: {topic: t}}\n",
                 "name: n\ncases:\n  A: {deferred: \"\"}\n",
                 "name: n\nsource: {repo: r}\n",
                 "name: n\ndefaults: {baseiri: x}\n",

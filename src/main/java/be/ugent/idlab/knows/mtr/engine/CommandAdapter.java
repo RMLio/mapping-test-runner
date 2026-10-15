@@ -43,6 +43,7 @@ public final class CommandAdapter implements EngineAdapter {
     private static final String VARIANT = "{variant}";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_]*)}");
     private static final Duration VERSION_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration GRACE = Duration.ofSeconds(5);
     private static final Duration KILL_WAIT = Duration.ofSeconds(10);
     private static final int TAIL_LINES = 20;
     private static final int TAIL_CHARS = 2000;
@@ -178,7 +179,7 @@ public final class CommandAdapter implements EngineAdapter {
                     .redirectError(ProcessBuilder.Redirect.DISCARD).start();
             process.getOutputStream().close();
             if (!process.waitFor(VERSION_TIMEOUT.toSeconds(), TimeUnit.SECONDS)) {
-                kill(process);
+                stop(process);
                 throw new MtrException(where + ": the version command " + args + " did not finish within "
                         + VERSION_TIMEOUT.toSeconds() + " s");
             }
@@ -203,13 +204,6 @@ public final class CommandAdapter implements EngineAdapter {
                 }
             }
         }
-    }
-
-    /** Stops a process and everything it started. */
-    private static void kill(Process process) throws InterruptedException {
-        process.descendants().forEach(ProcessHandle::destroyForcibly);
-        process.destroyForcibly();
-        process.waitFor();
     }
 
     private static void validate(List<String> args, Set<String> builtIns, Map<String, String> vars,
@@ -293,36 +287,85 @@ public final class CommandAdapter implements EngineAdapter {
 
     @Override
     public RunResult run(RunRequest request) {
-        List<String> args = commandLine(request);
-        Path stdout = request.logDir().resolve("stdout.log");
-        Path stderr = request.logDir().resolve("stderr.log");
-        Process process = null;
+        Process process = launch(request);
         try {
-            Files.createDirectories(request.logDir());
-            process = new ProcessBuilder(args).directory(request.workDir().toFile())
-                    .redirectOutput(stdout.toFile()).redirectError(stderr.toFile()).start();
-            process.getOutputStream().close();
             if (!process.waitFor(request.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-                kill(process);
+                stop(process);
                 return RunResult.timeout("no result after " + request.timeout().toSeconds() + " s");
             }
-            int status = process.exitValue();
-            return status == 0 ? RunResult.completed() : RunResult.failed("exit status " + status + tail(stderr));
+            return ended(process, request);
+        } catch (InterruptedException e) {
+            stop(process);
+            Thread.currentThread().interrupt();
+            throw new MtrException("interrupted while running " + commandLine(request), e);
+        }
+    }
+
+    @Override
+    public StreamRun start(RunRequest request) {
+        Process process = launch(request);
+        return new StreamRun() {
+            @Override
+            public RunResult ended() {
+                return process.isAlive() ? null : CommandAdapter.ended(process, request);
+            }
+
+            @Override
+            public void stop() {
+                CommandAdapter.stop(process);
+            }
+        };
+    }
+
+    /** Starts the command of a request in the working directory, with its console output in the log folder. */
+    private Process launch(RunRequest request) {
+        List<String> args = commandLine(request);
+        try {
+            Files.createDirectories(request.logDir());
+            Process process = new ProcessBuilder(args).directory(request.workDir().toFile())
+                    .redirectOutput(request.logDir().resolve("stdout.log").toFile())
+                    .redirectError(request.logDir().resolve("stderr.log").toFile()).start();
+            process.getOutputStream().close();
+            return process;
         } catch (IOException e) {
             throw new MtrException("cannot run " + args + ": " + e.getMessage(), e);
+        }
+    }
+
+    /** Returns the result of a process that has ended: completed on exit status 0, else failed. */
+    private static RunResult ended(Process process, RunRequest request) {
+        int status = process.exitValue();
+        try {
+            return status == 0 ? RunResult.completed()
+                    : RunResult.failed("exit status " + status + tail(request.logDir().resolve("stderr.log")));
+        } catch (IOException e) {
+            throw new MtrException("cannot read the error output of the engine: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Stops a process and everything it started. The process is asked to end first, so its shutdown hooks can complete
+     * its output (on Windows this ends it at once), and is killed after the grace period. An interrupt while waiting
+     * is kept for the caller.
+     */
+    private static void stop(Process process) {
+        List<ProcessHandle> descendants = process.descendants().toList();
+        boolean interrupted = Thread.interrupted();
+        try {
+            process.destroy();
+            process.waitFor(GRACE.toSeconds(), TimeUnit.SECONDS);
         } catch (InterruptedException e) {
-            if (process != null) {
-                process.descendants().forEach(ProcessHandle::destroyForcibly);
-                process.destroyForcibly();
-                Thread.interrupted();
-                try {
-                    process.waitFor(KILL_WAIT.toSeconds(), TimeUnit.SECONDS);
-                } catch (InterruptedException again) {
-                    // the process was killed; the interrupt is restored below
-                }
-            }
+            interrupted = true;
+        }
+        descendants.forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+        try {
+            process.waitFor(KILL_WAIT.toSeconds(), TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            interrupted = true;
+        }
+        if (interrupted) {
             Thread.currentThread().interrupt();
-            throw new MtrException("interrupted while running " + args, e);
         }
     }
 

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- Stream cases run: a Kafka broker in Docker or a WebSocket server in the runner publishes the case's messages, and the engine is stopped once its output stays unchanged for `--stream-quiet` (default 5 s).
+- The `proposed` corpus, in the jar: cases proposed upstream, starting with the WebSocket case `RMLIOREGTC0013a` for rml-io-registry.
+
+### Changed
+- `RMLTTC0005a`, `b` and `RMLTTC0006b`–`e` are adapted with `rml:encoding` and `rml:compression` on the Target, as the spec has them since rml-io#44.
+- The overlay's `stream` entry is a topic and a list of message files, one message each.
+- MappingWeaver's engine file lives in the MappingWeaver repository; `engines/` keeps rmlmapper's.
+- A stopped engine (a timeout, an interrupted run, a stream case) gets 5 s to end before it is killed.
+- HANDBOOK: the agent request contract follows the software-handbook contract of 2026-10-14.
+
 ## [0.1.2] - 2026-10-14
 
 ### Fixed

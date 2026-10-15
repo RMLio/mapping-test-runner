@@ -3,13 +3,12 @@ package be.ugent.idlab.knows.mtr.corpus;
 import java.util.List;
 
 /**
- * The messages that feed a stream case. Stream cases are read from the overlay; the harness that runs them is a later step.
+ * The messages that feed a stream case: one message per file, sent in order.
  *
- * @param topic    the topic or channel to publish on, or null
- * @param messages the files holding the messages
- * @param split    how a single message file is split into messages, or null
+ * @param topic    the topic to publish on, or null
+ * @param messages the files of the case that hold the messages
  */
-public record StreamFeed(String topic, List<String> messages, String split) {
+public record StreamFeed(String topic, List<String> messages) {
 
     /** Keeps an immutable copy of the list. */
     public StreamFeed {

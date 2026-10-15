@@ -36,3 +36,27 @@ cases:
       outputs: [output.nq]
       reason: "error=true for a CSV whose header is quoted, but the case ships its output.nq; RFC 4180 and the CSVW tabular model read the quotes as syntax"
       issue: https://github.com/kg-construct/rml-io/issues/150
+  RMLTTC0005a:
+    adaptation:
+      files: adaptations/rml-io/RMLTTC0005a
+      reason: "rml:encoding on the Logical Target, where rml-io#44 moved it to the Target"
+  RMLTTC0005b:
+    adaptation:
+      files: adaptations/rml-io/RMLTTC0005b
+      reason: "rml:encoding on the Logical Target, where rml-io#44 moved it to the Target"
+  RMLTTC0006b:
+    adaptation:
+      files: adaptations/rml-io/RMLTTC0006b
+      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
+  RMLTTC0006c:
+    adaptation:
+      files: adaptations/rml-io/RMLTTC0006c
+      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
+  RMLTTC0006d:
+    adaptation:
+      files: adaptations/rml-io/RMLTTC0006d
+      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
+  RMLTTC0006e:
+    adaptation:
+      files: adaptations/rml-io/RMLTTC0006e
+      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"

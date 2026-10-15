@@ -1,6 +1,5 @@
 package be.ugent.idlab.knows.mtr.service;
 
-import be.ugent.idlab.knows.mtr.MtrException;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,7 +10,6 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Semaphore;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -26,22 +24,18 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  * container starts when the first case needs it and serves one case at a time: before each case the database is
  * recreated empty and seeded from the case's {@code resource.sql}.
  */
-public final class Database implements Service {
+public final class Database extends ReservedService<JdbcDatabaseContainer<?>> {
     /** The seed script of a case, in its working copy. */
     public static final String SEED = "resource.sql";
 
-    private final String name;
     private final Supplier<JdbcDatabaseContainer<?>> factory;
     private final List<String> reset;
     private final Function<JdbcDatabaseContainer<?>, String> engineUrl;
     private final BooleanSupplier docker;
-    /** The reservation of the database: one permit, taken by {@link #open} and returned when the session closes. */
-    private final Semaphore reservation = new Semaphore(1);
-    private JdbcDatabaseContainer<?> container;
 
     private Database(String name, Supplier<JdbcDatabaseContainer<?>> factory, List<String> reset,
             Function<JdbcDatabaseContainer<?>, String> engineUrl, BooleanSupplier docker) {
-        this.name = name;
+        super(name);
         this.factory = factory;
         this.reset = reset;
         this.engineUrl = engineUrl;
@@ -80,82 +74,35 @@ public final class Database implements Service {
     }
 
     @Override
-    public Session open(Path workDir) throws ServiceException {
-        try {
-            reservation.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new MtrException("interrupted while waiting for " + name, e);
-        }
-        try {
-            JdbcDatabaseContainer<?> started = start();
-            Path seed = workDir.resolve(SEED);
-            try (Connection connection = started.createConnection("")) {
-                List<String> statements = new ArrayList<>(reset);
-                if (Files.isRegularFile(seed)) {
-                    ScriptUtils.splitSqlScript(SEED, Files.readString(seed, StandardCharsets.UTF_8), ";", "--", "/*",
-                            "*/", statements);
-                }
-                try (Statement statement = connection.createStatement()) {
-                    for (String sql : statements) {
-                        statement.execute(sql);
-                    }
-                }
-            } catch (SQLException | IOException | RuntimeException e) {
-                throw new ServiceException("cannot seed " + name + " from " + SEED + ": " + rootMessage(e), e);
-            }
-            String url = engineUrl.apply(started);
-            Map<String, String> placeholders = Map.of("CONNECTIONDSN", url, "$CONNECTIONDSN", url,
-                    "$USERNAME", started.getUsername(), "$PASSWORD", started.getPassword());
-            return new Session() {
-                @Override
-                public Map<String, String> placeholders() {
-                    return placeholders;
-                }
-
-                @Override
-                public void close() {
-                    reservation.release();
-                }
-            };
-        } catch (ServiceException | RuntimeException e) {
-            reservation.release();
-            throw e;
-        }
-    }
-
-    private JdbcDatabaseContainer<?> start() {
-        if (container == null) {
-            JdbcDatabaseContainer<?> created = factory.get();
-            try {
-                created.start();
-            } catch (RuntimeException e) {
-                created.close();
-                throw new MtrException("cannot start " + name + " in Docker: " + rootMessage(e), e);
-            }
-            container = created;
-        }
-        return container;
-    }
-
-    private static String rootMessage(Throwable e) {
-        Throwable cause = e;
-        while (cause.getCause() != null && cause.getCause() != cause) {
-            cause = cause.getCause();
-        }
-        return cause == e ? String.valueOf(e.getMessage()) : e.getMessage() + " (" + cause.getMessage() + ")";
+    JdbcDatabaseContainer<?> start() {
+        return startInDocker(factory.get());
     }
 
     @Override
-    public void close() {
-        reservation.acquireUninterruptibly();
-        try {
-            if (container != null) {
-                container.close();
-                container = null;
+    Session prepare(JdbcDatabaseContainer<?> started, Path workDir) throws ServiceException {
+        Path seed = workDir.resolve(SEED);
+        try (Connection connection = started.createConnection("")) {
+            List<String> statements = new ArrayList<>(reset);
+            if (Files.isRegularFile(seed)) {
+                ScriptUtils.splitSqlScript(SEED, Files.readString(seed, StandardCharsets.UTF_8), ";", "--", "/*",
+                        "*/", statements);
             }
-        } finally {
-            reservation.release();
+            try (Statement statement = connection.createStatement()) {
+                for (String sql : statements) {
+                    statement.execute(sql);
+                }
+            }
+        } catch (SQLException | IOException | RuntimeException e) {
+            throw new ServiceException("cannot seed " + name + " from " + SEED + ": " + rootMessage(e), e);
         }
+        String url = engineUrl.apply(started);
+        Map<String, String> placeholders = Map.of("CONNECTIONDSN", url, "$CONNECTIONDSN", url,
+                "$USERNAME", started.getUsername(), "$PASSWORD", started.getPassword());
+        return () -> placeholders;
+    }
+
+    @Override
+    void stop(JdbcDatabaseContainer<?> started) {
+        started.close();
     }
 }

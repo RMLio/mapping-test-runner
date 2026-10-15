@@ -38,8 +38,8 @@ public final class FetchCommand implements Callable<Integer> {
         for (String name : selected) {
             boolean fetched = Corpora.fetch(name, cacheDir);
             Source source = OverlayReader.read(Corpora.overlay(name)).source();
-            stdout.println(name + " " + source.commit() + " " + (fetched ? "fetched" : "cached") + ": "
-                    + Corpora.folder(name, source, cacheDir));
+            stdout.println(source == null ? name + ": in the runner" : name + " " + source.commit() + " "
+                    + (fetched ? "fetched" : "cached") + ": " + Corpora.folder(name, source, cacheDir));
             stdout.flush();
         }
         return 0;

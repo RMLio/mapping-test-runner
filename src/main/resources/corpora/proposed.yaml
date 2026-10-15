@@ -1,0 +1,6 @@
+# Cases proposed upstream, kept until upstream has them. Their folders are in proposed/, so no source is pinned.
+name: proposed
+report-module: null
+cases:
+  # for rml-io-registry, which has a Kafka case (RMLIOREGTC0009a) and no WebSocket case
+  RMLIOREGTC0013a: {stream: {messages: [student1.json, student2.json]}}

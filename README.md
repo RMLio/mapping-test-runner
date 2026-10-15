@@ -5,9 +5,10 @@ A conformance test runner for RML mapping engines. It runs an engine's command l
 the output as an RDF dataset, and renders the result as markdown, JUnit XML or the CSV of the
 [RML implementation report](https://w3id.org/kg-construct/rml-implementation-report).
 
-- The engine is a black box: a YAML file describes its command line. [engines/](engines) has the files for MappingWeaver and rmlmapper.
-- The seven kg-construct suites are built in, each pinned at a commit, and fetched on first use.
+- The engine is a black box: a YAML file describes its command line. [engines/](engines) has the file for rmlmapper; MappingWeaver keeps its own in its repository ([conformance/mappingweaver.yaml](https://github.com/RMLio/MappingWeaver-java/blob/development/conformance/mappingweaver.yaml)).
+- The seven kg-construct suites are built in, each pinned at a commit, and fetched on first use, next to the cases the runner proposes upstream.
 - Cases that need a database get one in Docker, seeded from the case's `resource.sql`.
+- Stream cases get a Kafka broker in Docker or a WebSocket server in the runner, which feed the case's messages; the engine is stopped once its output stays unchanged.
 - Output is compared by dataset isomorphism: graphs by name, one blank node mapping across all graphs, literals as terms.
 - Known failures live in a CSV file next to the engine. A run fails on any change from that file, in either direction.
 - `mtr compare-output` compares any two RDF files with the same rules.
@@ -46,7 +47,7 @@ The examples write `mtr` for `java -jar mapping-test-runner-<version>.jar`.
 mtr fetch [rml-core ...] [--cache dir]
 mtr run --engine engine.yaml --corpus rml-core,rml-io | --corpus test-cases [--overlay corpus.yaml] \
         [--case 'RMLTC00*'] [--variant name] [--set jar=engine.jar] [--expectations expected-results.csv] \
-        [--unexpected-pass fail|warn] [--jobs 4] [--timeout 120s] [--offline] [--cache dir] \
+        [--unexpected-pass fail|warn] [--jobs 4] [--timeout 120s] [--stream-quiet 5s] [--offline] [--cache dir] \
         [--out report.json] [--run-dir mtr-run]
 mtr report report.json --md | --junit
 mtr diff before.json after.json --md
@@ -71,6 +72,7 @@ mtr export report.json
 - `--case <glob>`: runs only the cases whose id matches (`*` and `?`); repeat the option or separate patterns with commas. A pattern that matches no case of any corpus is an error. A partial run cannot be exported.
 - `--jobs <n>`: the number of cases that run at the same time (default 1).
 - `--timeout <n>[ms|s|m]`: the time the engine gets per case, a positive number (default 120 s).
+- `--stream-quiet <n>[ms|s|m]`: how long the output of a [stream case](#stream-cases) stays unchanged before the engine is stopped (default 5 s).
 - `--variant`, `--set`: see [the engine file](#engine-file).
 - `--offline`: skips the cases that need the internet, and fetches no corpus. `--cache <dir>`: the cache of the built-in corpora (default `$MTR_CACHE`, else `~/.cache/mapping-test-runner`).
 - `--out`: the report file (default `report.json`). `--run-dir`: where each case gets its folder (default `mtr-run`).
@@ -97,8 +99,17 @@ A case id is its folder name: letters, digits, `_`, `-` and `.` (not as the firs
 `error=true` expects the engine to fail. A leftover `.inprogress` or `.pending` part file is an `error`, never output.
 Files that the engine writes beyond the expected ones are listed in the report.
 
-A case whose service is unavailable, that is `deferred`, or that is a `stream` case is skipped with a reason, such as
+A case whose service is unavailable or that is `deferred` is skipped with a reason, such as
 `requirement unavailable: mysql (Docker is not available)` or `deferred: <reason>`.
+
+### Stream cases
+
+A case with a `stream` entry in its [overlay](#overlay) reads an unbounded source, so its engine never ends by itself.
+Its service gets the messages first, one per file of the feed, in order: Kafka holds them on the topic before the engine
+starts, and the WebSocket server sends them to every client that connects. The runner then watches the default output
+and the expected logical targets, and once they hold output that stays unchanged for `--stream-quiet`, it stops the
+engine (with everything it started) and judges the output as for any case. An engine that ends by itself is judged by
+its exit status; one that writes nothing, or whose output still changes, gets a `timeout`.
 
 ### Outcomes
 
@@ -125,8 +136,9 @@ An error case passes when the engine reports a failure within the timeout, whate
 | `rml-cc` | [kg-construct/rml-cc](https://github.com/kg-construct/rml-cc) | RML-CC |
 | `rml-lv` | [kg-construct/rml-lv](https://github.com/kg-construct/rml-lv) | RML-LV |
 | `rml-star` | [kg-construct/rml-star](https://github.com/kg-construct/rml-star) | no |
+| `proposed` | cases proposed upstream, in the runner's jar: `RMLIOREGTC0013a` (WebSocket) for rml-io-registry | no |
 
-Each built-in corpus is an [overlay](#overlay) in the runner's jar whose `source` pins the suite at a commit, so a runner
+Each kg-construct corpus is an [overlay](#overlay) in the runner's jar whose `source` pins the suite at a commit, so a runner
 version pins its corpora. `mtr fetch` downloads the suite's archive at that commit and keeps its `test-cases` folder in
 the cache as `<cache>/<repository>@<commit>`; `mtr run` does the same for a corpus that is not there yet. A CI job keeps
 the cache between pipelines with `MTR_CACHE` set to a folder inside the project.
@@ -139,7 +151,9 @@ The services a case requires are derived from its mapping, and the overlay adds 
 |---|---|---|
 | `mysql`, `postgresql`, `sqlserver` | the `d2rq:jdbcDriver` or `d2rq:jdbcDSN` of a D2RQ source | a container in Docker, started at the first case that needs it |
 | `internet` | an `http(s)` URL in a DCAT, Web of Things, CSVW or SPARQL access description | the network; `--offline` skips these cases |
-| `kafka`, `mqtt`, `websocket` | the scheme of a Web of Things target | not yet: these cases are skipped |
+| `kafka` | a `kafka` URL in a Web of Things form | `apache/kafka:4.3.1` in Docker, started at the first case that needs it |
+| `websocket` | a `ws` or `wss` URL in a Web of Things form | a plain `ws` server in the runner, on a free port of 127.0.0.1 |
+| `mqtt` | an `mqtt` URL in a Web of Things form | none: these cases are skipped |
 
 A database serves one case at a time. Before each case it is recreated empty and seeded from the case's
 `resource.sql`, and `CONNECTIONDSN` (also written `$CONNECTIONDSN`), `$USERNAME` and `$PASSWORD` in the working copy of
@@ -152,9 +166,14 @@ mappings use:
 | `postgresql` | `postgres:17` | `test` | `postgres` | any (trust authentication) |
 | `sqlserver` | `mcr.microsoft.com/mssql/server:2022-latest` | `TestDB` | `sa` | `YourSTRONG!Passw0rd;` |
 
+The Kafka broker and the WebSocket server also serve one case at a time. The mappings name them at `localhost` on the
+default port, `kafka://localhost/<topic>` and `ws://localhost/<path>`; that prefix becomes the address of the running
+service in the working copy of the mapping. Before each case Kafka deletes its topics, then creates the case's topic with
+one partition and publishes the feed on it.
+
 Running the `sqlserver` cases accepts the [SQL Server Developer license](https://go.microsoft.com/fwlink/?linkid=857698)
 for the container. A seed script that fails makes the case `failed` with the database's message. Without Docker the
-database cases are skipped.
+database and Kafka cases are skipped.
 
 ## Engine file
 
@@ -174,8 +193,8 @@ variants:                                                # argument lists insert
 - Placeholders: `{mapping_file}`, `{output_file}`, `{serialization}` (`nquads`, or `ntriples` for a case that expects N-Triples) and `{base_iri}`, plus the names under `vars`. Quote an argument that contains a placeholder, since YAML reads `{` as the start of a mapping. A literal `version` can use the names under `vars`, such as `version: "{release}"`.
 - `--set jar=target/engine.jar` overrides a variable; a name that `vars` does not define is an error. The engine runs in the working copy of each case, so a value that names an existing file or folder relative to the current directory is made absolute.
 - `--variant optimizer-off` selects a variant. The argument `"{variant}"` stands alone and is replaced by the variant's arguments, or by nothing when no variant is selected. The report records the variant.
-- Exit status 0 is a completed run, any other status a failure; the message of a failure is the tail of stderr. A run that exceeds the timeout is killed.
-- An engine must exit non-zero on every failure, and leave complete files.
+- Exit status 0 is a completed run, any other status a failure; the message of a failure is the tail of stderr. A run that exceeds the timeout is killed. A stream case uses the same command, and the runner stops it.
+- An engine must exit non-zero on every failure, and leave complete files. On a stream case it is asked to end first and killed 5 s later, so it can complete its files then; it reads a Kafka topic from its start.
 
 ## Overlay
 
@@ -188,7 +207,7 @@ report-module: null                  # the module name in the implementation rep
 defaults: {base-iri: "http://example.com/"}
 cases:
   RMLSTC0006a: {requires: [mysql]}              # added to the derived services: mysql, postgresql, sqlserver, kafka, websocket, mqtt, internet
-  RMLIOREGTC0009a: {requires: [kafka], stream: {topic: topic, messages: student.json, split: json-array}}
+  RMLIOREGTC0009a: {stream: {topic: topic, messages: [student.json]}}   # the messages, one per file, and the Kafka topic
   RMLIOREGTC0011a: {deferred: "live DBpedia endpoint"}
   RMLIOREGTC0006c:
     adaptation:
@@ -199,7 +218,7 @@ cases:
       issue: https://github.com/kg-construct/rml-io-registry/issues/1
 ```
 
-- `source` pins the suite of a [built-in corpus](#corpora). `stream` is read and kept; a later version of the runner uses it to run stream cases.
+- `source` pins the suite of a [built-in corpus](#corpora); a built-in overlay without a `source` has its cases in the jar. `stream` makes a case a [stream case](#stream-cases).
 - An adapted case is marked in the report. An adaptation needs a `reason` and at least one of `error`, `outputs` and `files`.
 
 ## Expectations

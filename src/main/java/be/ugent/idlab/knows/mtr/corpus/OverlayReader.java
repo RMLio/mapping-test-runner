@@ -21,7 +21,7 @@ public final class OverlayReader {
     private static final Set<String> DEFAULTS_KEYS = Set.of("base-iri");
     private static final Set<String> CASE_KEYS = Set.of("requires", "deferred", "adaptation", "stream");
     private static final Set<String> ADAPTATION_KEYS = Set.of("error", "reason", "issue", "outputs", "files");
-    private static final Set<String> STREAM_KEYS = Set.of("topic", "messages", "split");
+    private static final Set<String> STREAM_KEYS = Set.of("topic", "messages");
 
     private OverlayReader() {
     }
@@ -82,8 +82,10 @@ public final class OverlayReader {
         if (node.has("stream")) {
             JsonNode feed = YamlConfig.object(node.get("stream"), where + ".stream", STREAM_KEYS);
             stream = new StreamFeed(YamlConfig.string(feed, "topic", where + ".stream", false),
-                    YamlConfig.strings(feed, "messages", where + ".stream"),
-                    YamlConfig.string(feed, "split", where + ".stream", false));
+                    YamlConfig.strings(feed, "messages", where + ".stream"));
+            if (stream.messages().isEmpty()) {
+                throw new MtrException(where + ".stream: 'messages' names no file");
+            }
         }
         return new CaseOverlay(requires, deferred, adaptation, stream);
     }

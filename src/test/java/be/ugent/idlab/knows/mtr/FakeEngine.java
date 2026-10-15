@@ -1,10 +1,18 @@
 package be.ugent.idlab.knows.mtr;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.CountDownLatch;
 
 /**
  * A stand-in engine for the end-to-end tests. Its "mapping" is a script of directives, one per line, run in the
@@ -21,6 +29,8 @@ import java.util.List;
  * <li>{@code pid <file>}: writes the process id to a file;</li>
  * <li>{@code print <text>} and {@code warn <text>}: write a line to stdout or stderr;</li>
  * <li>{@code sleep <ms>}: sleeps;</li>
+ * <li>{@code listen <url> <count>}: connects to a WebSocket server and appends each message, with a newline, to the
+ * default output; the next directive runs once count messages arrived;</li>
  * <li>a line that starts with {@code #} is a comment.</li>
  * </ul>
  *
@@ -95,11 +105,39 @@ public final class FakeEngine {
                 case "print" -> System.out.println(words.length > 1 ? String.join(" ", List.of(words).subList(1, words.length)) : "");
                 case "warn" -> System.err.println(String.join(" ", List.of(words).subList(1, words.length)));
                 case "sleep" -> Thread.sleep(Long.parseLong(words[1]));
+                case "listen" -> listen(URI.create(words[1]), Integer.parseInt(words[2]), output);
                 default -> {
                     System.err.println("unknown directive: " + line);
                     System.exit(5);
                 }
             }
         }
+    }
+
+    private static void listen(URI url, int count, Path output) throws IOException, InterruptedException {
+        Files.createDirectories(output.getParent());
+        CountDownLatch received = new CountDownLatch(count);
+        WebSocket.Listener listener = new WebSocket.Listener() {
+            private final StringBuilder message = new StringBuilder();
+
+            @Override
+            public CompletionStage<?> onText(WebSocket socket, CharSequence data, boolean last) {
+                message.append(data);
+                if (last) {
+                    try {
+                        Files.writeString(output, message + "\n", StandardCharsets.UTF_8, StandardOpenOption.CREATE,
+                                StandardOpenOption.APPEND);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                    message.setLength(0);
+                    received.countDown();
+                }
+                socket.request(1);
+                return null;
+            }
+        };
+        HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(url, listener).join();
+        received.await();
     }
 }

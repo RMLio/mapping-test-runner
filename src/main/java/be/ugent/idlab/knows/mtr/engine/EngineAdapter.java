@@ -16,4 +16,13 @@ public interface EngineAdapter {
      * @return how the run ended; an engine failure is a result, not an exception
      */
     RunResult run(RunRequest request);
+
+    /**
+     * Starts the engine on a stream case and returns at once. The engine runs until it ends by itself or the caller
+     * stops it; the request's timeout is the caller's to enforce.
+     *
+     * @param request what to run
+     * @return the running engine
+     */
+    StreamRun start(RunRequest request);
 }

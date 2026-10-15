@@ -28,8 +28,9 @@ import org.apache.commons.compress.archivers.tar.TarArchiveInputStream;
 import org.apache.commons.compress.compressors.gzip.GzipCompressorInputStream;
 
 /**
- * The corpora that the runner knows by name: an overlay per corpus in the jar ({@code corpora/<name>.yaml}), whose
- * {@code source} pins the upstream repository at a commit, and a cache folder with the fetched cases.
+ * The corpora that the runner knows by name, each an overlay in the jar ({@code corpora/<name>.yaml}). The cases are
+ * fetched into a cache folder from the commit that the overlay's {@code source} pins, or, without a source, are in the
+ * jar ({@code corpora/<name>/}).
  */
 public final class Corpora {
     /** The environment variable that sets the cache folder. */
@@ -77,7 +78,7 @@ public final class Corpora {
     }
 
     /**
-     * Loads a built-in corpus from the cache, fetching it first when it is not there.
+     * Loads a built-in corpus from the jar or from the cache, fetching it first when it is not there.
      *
      * @param name    the corpus name
      * @param cache   the cache folder
@@ -88,6 +89,9 @@ public final class Corpora {
     public static Corpus load(String name, Path cache, boolean offline) {
         Path overlay = overlay(name);
         Source source = OverlayReader.read(overlay).source();
+        if (source == null) {
+            return Corpus.load(builtIn().resolve(name), overlay);
+        }
         Path dir = folder(name, source, cache);
         if (!Files.isDirectory(dir)) {
             if (offline) {
@@ -107,7 +111,7 @@ public final class Corpora {
      */
     public static boolean fetch(String name, Path cache) {
         Source source = OverlayReader.read(overlay(name)).source();
-        if (Files.isDirectory(folder(name, source, cache))) {
+        if (source == null || Files.isDirectory(folder(name, source, cache))) {
             return false;
         }
         fetch(name, source, cache);

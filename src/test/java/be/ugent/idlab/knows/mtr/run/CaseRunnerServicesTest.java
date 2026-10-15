@@ -89,8 +89,8 @@ class CaseRunnerServicesTest {
         CommandAdapter adapter = CommandAdapter.load(tmp.resolve("fake.yaml"), Map.of(
                 "java", variables.get(1).substring("java=".length()),
                 "classpath", variables.get(3).substring("classpath=".length())));
-        runner = new CaseRunner(adapter, tmp.resolve("run"), Duration.ofSeconds(60), null, Expectations.none(),
-                new Services(Map.of("mysql", database)));
+        runner = new CaseRunner(adapter, tmp.resolve("run"), Duration.ofSeconds(60), Duration.ofSeconds(5), null,
+                Expectations.none(), new Services(Map.of("mysql", database)));
     }
 
     @Test

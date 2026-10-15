@@ -3,6 +3,7 @@ package be.ugent.idlab.knows.mtr.corpus;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -76,9 +77,9 @@ class CorporaTest {
 
     @Test
     void theBuiltInCorporaArePinnedToFullCommits() {
-        assertEquals(List.of("rml-cc", "rml-core", "rml-fnml", "rml-io", "rml-io-registry", "rml-lv", "rml-star"),
-                Corpora.names());
-        for (String name : Corpora.names()) {
+        assertEquals(List.of("proposed", "rml-cc", "rml-core", "rml-fnml", "rml-io", "rml-io-registry", "rml-lv",
+                "rml-star"), Corpora.names());
+        for (String name : Corpora.names().stream().filter(n -> n.startsWith("rml-")).toList()) {
             Overlay overlay = OverlayReader.read(Corpora.overlay(name));
             assertEquals(name, overlay.name());
             assertNotNull(overlay.source(), name);
@@ -95,6 +96,18 @@ class CorporaTest {
             });
         }
         assertThrows(MtrException.class, () -> Corpora.overlay("rml-nothing"));
+    }
+
+    @Test
+    void theProposedCasesAreInTheRunner() {
+        assertNull(OverlayReader.read(Corpora.overlay("proposed")).source());
+        assertFalse(Corpora.fetch("proposed", tmp), "nothing to download");
+        Corpus proposed = Corpora.load("proposed", tmp, true);
+        Case websocket = proposed.cases().get(0);
+        assertEquals("RMLIOREGTC0013a", websocket.id());
+        assertEquals(List.of("websocket"), websocket.requires());
+        assertEquals(List.of("student1.json", "student2.json"), websocket.stream().messages());
+        proposed.check(proposed.cases());
     }
 
     @Test

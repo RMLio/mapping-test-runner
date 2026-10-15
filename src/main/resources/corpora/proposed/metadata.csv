@@ -1,0 +1,2 @@
+ID,title,description,specification,mapping,input_format1,input_format2,input_format3,output_format1,output_format2,output_format3,input1,input2,input3,output1,output2,output3,error
+RMLIOREGTC0013a,Access a JSON over WebSocket,Access a WebSocket stream with JSON data in two messages,json,mapping.ttl,application/json,application/json,,application/n-quads,,,student1.json,student2.json,,output.nq,,,false
