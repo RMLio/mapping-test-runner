@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.1.3] - 2026-10-19
+
 ### Added
 - Stream cases run: a Kafka broker in Docker or a WebSocket server in the runner publishes the case's messages, and the engine is stopped once its output stays unchanged for `--stream-quiet` (default 5 s).
 - The `proposed` corpus, in the jar: cases proposed upstream, starting with the WebSocket case `RMLIOREGTC0013a` for rml-io-registry.
@@ -49,6 +51,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Outcomes (`passed`, `failed`, `error`, `no-error`, `timeout`, `skipped`, `inapplicable`), error cases, expectations in `expected-results.csv` with regressions and unexpected passes, and the renderings of a report: `mtr report --md` and `--junit`, `mtr diff`, `mtr compare` and `mtr export` (implementation-report CSV).
 - Release tooling and CI: a runnable jar on Maven Central through the `release` profile, `RELEASE.md`, `bump-version.sh`, and a GitLab pipeline with the changelog and Javadoc checks and the test job.
 
+[0.1.3]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/RMLio/mapping-test-runner/releases/tag/v0.1.0
