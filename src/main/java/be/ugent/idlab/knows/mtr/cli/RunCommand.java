@@ -119,6 +119,10 @@ public final class RunCommand implements Callable<Integer> {
         List<Corpus> corpora = loadCorpora();
         Map<Corpus, List<Case>> selected = Corpus.select(corpora, caseFilter);
         selected.forEach(Corpus::check);
+        boolean streams = selected.values().stream().flatMap(List::stream).anyMatch(c -> c.stream() != null && c.deferred() == null);
+        if (streams && quiet.compareTo(limit) >= 0) {
+            throw new MtrException("--stream-quiet must be shorter than --timeout, or no stream case can end");
+        }
         Expectations known = expectations == null ? Expectations.none() : Expectations.read(expectations);
         for (String id : known.ids()) {
             if (corpora.stream().flatMap(c -> c.cases().stream()).noneMatch(c -> c.id().equals(id))) {

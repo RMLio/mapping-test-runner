@@ -72,7 +72,7 @@ mtr export report.json
 - `--case <glob>`: runs only the cases whose id matches (`*` and `?`); repeat the option or separate patterns with commas. A pattern that matches no case of any corpus is an error. A partial run cannot be exported.
 - `--jobs <n>`: the number of cases that run at the same time (default 1).
 - `--timeout <n>[ms|s|m]`: the time the engine gets per case, a positive number (default 120 s).
-- `--stream-quiet <n>[ms|s|m]`: how long the output of a [stream case](#stream-cases) stays unchanged before the engine is stopped (default 5 s).
+- `--stream-quiet <n>[ms|s|m]`: how long the output of a [stream case](#stream-cases) stays unchanged before the engine is stopped (default 5 s), shorter than `--timeout`.
 - `--variant`, `--set`: see [the engine file](#engine-file).
 - `--offline`: skips the cases that need the internet, and fetches no corpus. `--cache <dir>`: the cache of the built-in corpora (default `$MTR_CACHE`, else `~/.cache/mapping-test-runner`).
 - `--out`: the report file (default `report.json`). `--run-dir`: where each case gets its folder (default `mtr-run`).
@@ -151,7 +151,7 @@ The services a case requires are derived from its mapping, and the overlay adds 
 |---|---|---|
 | `mysql`, `postgresql`, `sqlserver` | the `d2rq:jdbcDriver` or `d2rq:jdbcDSN` of a D2RQ source | a container in Docker, started at the first case that needs it |
 | `internet` | an `http(s)` URL in a DCAT, Web of Things, CSVW or SPARQL access description | the network; `--offline` skips these cases |
-| `kafka` | a `kafka` URL in a Web of Things form | `apache/kafka:4.3.1` in Docker, started at the first case that needs it |
+| `kafka` | a `kafka` URL in a Web of Things form | `apache/kafka` in Docker, in the version of the runner's Kafka client, started at the first case that needs it |
 | `websocket` | a `ws` or `wss` URL in a Web of Things form | a plain `ws` server in the runner, on a free port of 127.0.0.1 |
 | `mqtt` | an `mqtt` URL in a Web of Things form | none: these cases are skipped |
 
@@ -173,7 +173,9 @@ one partition and publishes the feed on it.
 
 Running the `sqlserver` cases accepts the [SQL Server Developer license](https://go.microsoft.com/fwlink/?linkid=857698)
 for the container. A seed script that fails makes the case `failed` with the database's message. Without Docker the
-database and Kafka cases are skipped.
+database and Kafka cases are skipped. Before the first of them, the runner runs `alpine:3 echo hello`: when that fails,
+Docker counts as unavailable, and when it does not end within 60 s, the run stops with exit status 2, since Docker then
+needs a restart.
 
 ## Engine file
 

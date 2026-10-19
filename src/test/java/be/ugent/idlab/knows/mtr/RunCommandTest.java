@@ -283,6 +283,10 @@ class RunCommandTest {
                     timeout, "--set", engineVariables.get(1), "--set", engineVariables.get(3));
             assertEquals(2, run.status(), timeout);
         }
+        Run quietTooLong = Fixture.mtr("run", "--engine", engine.toString(), "--corpus", "proposed", "--timeout", "5s",
+                "--set", engineVariables.get(1), "--set", engineVariables.get(3));
+        assertEquals(2, quietTooLong.status(), "the stream case of proposed cannot end within the timeout");
+        assertTrue(quietTooLong.err().contains("--stream-quiet must be shorter than --timeout"), quietTooLong.err());
         assertEquals(2, Fixture.mtr("run", "--engine", engine.toString()).status());
         Run missingVariable = Fixture.mtr("run", "--engine", engine.toString(), "--corpus", corpus.toString());
         assertEquals(2, missingVariable.status());

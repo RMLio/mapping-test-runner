@@ -221,11 +221,13 @@ public final class CaseRunner {
                 }
                 long now = System.nanoTime();
                 String current = outputState(request, c);
-                if (current != null && !current.equals(state)) {
-                    state = current;
-                    changed = now;
-                } else if (!state.isEmpty() && now - changed >= quiet.toNanos()) {
-                    return RunResult.completed();
+                if (current != null) {
+                    if (!current.equals(state)) {
+                        state = current;
+                        changed = now;
+                    } else if (!state.isEmpty() && now - changed >= quiet.toNanos()) {
+                        return RunResult.completed();
+                    }
                 }
                 if (now - start >= timeout.toNanos()) {
                     return RunResult.timeout(state.isEmpty() ? "no output after " + timeout.toSeconds() + " s"

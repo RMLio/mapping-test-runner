@@ -1,6 +1,8 @@
 package be.ugent.idlab.knows.mtr.service;
 
 import be.ugent.idlab.knows.mtr.MtrException;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -44,7 +46,24 @@ public final class Kafka extends ReservedService<KafkaContainer> {
 
     @Override
     KafkaContainer start() {
-        return startInDocker(new KafkaContainer("apache/kafka:4.3.1"));
+        return startInDocker(new KafkaContainer("apache/kafka:" + clientVersion()));
+    }
+
+    /** Returns the version of the Kafka client, from the {@code kafka/kafka-version.properties} of its jar. */
+    static String clientVersion() {
+        try (InputStream in = KafkaProducer.class.getResourceAsStream("/kafka/kafka-version.properties")) {
+            Properties properties = new Properties();
+            if (in != null) {
+                properties.load(in);
+            }
+            String version = properties.getProperty("version");
+            if (version == null) {
+                throw new MtrException("the Kafka client names no version in kafka/kafka-version.properties");
+            }
+            return version;
+        } catch (IOException e) {
+            throw new MtrException("cannot read the version of the Kafka client: " + e.getMessage(), e);
+        }
     }
 
     @Override

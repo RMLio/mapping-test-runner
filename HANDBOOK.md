@@ -143,8 +143,9 @@ Choices per corpus (the overlays say what upstream lacks; everything else is der
 - `rml-io` `RMLTTC0004a`, `b`, `e`, `f` and `g` expect a JSON-LD, N3, RDF/JSON, RDF/XML or Turtle target, but `metadata.csv` gives `application/n-quads` as its format; their adaptations list the outputs without a format, so the files are read by their extension. `rml-io-registry` `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL, and `RMLIOREGTC0006h` names MySQL's driver for its SQL Server seed; their adaptations replace the seed and the mapping.
 - `rml-io` `RMLSTC0009a` flags a CSV with a quoted header line as an error, but ships its output; RFC 4180 and the CSVW tabular model read the quotes as syntax, so its adaptation makes it a positive case.
 - `rml-io` `RMLTTC0005a`, `b` and `RMLTTC0006b`–`e` put `rml:encoding` or `rml:compression` on the Logical Target. The spec moved both to the Target in rml-io#44 (2024-03), where its ontology, shapes and examples have them; the cases date from 2023. Their adaptations put the property inside `rml:target [ … ]`.
-- Deferred until upstream fixes them, because no engine can pass them: `rml-core` `RMLTC0027b-JSON` (its expected output has IRIs with a space, which N-Quads forbids), `rml-io-registry` `RMLIOREGTC0004l`, `0005l` and `0006l` (the query selects a column the table lacks) and `RMLIOREGTC0006h` (it expects an error that SQL Server's case-insensitive default collation does not raise; its adaptation stays for when the deferral ends).
-- An adaptation names its upstream issue (`issue`) once it is filed, and is deleted once the pin moves past the fix; a deferral names its issue in its reason.
+- `rml-core` `RMLTC0027b-JSON` expects IRIs with a space from an `rml:UnsafeIRI` template. `rml:UnsafeIRI` only skips the percent-encoding, and the term generation rules raise a data error for an invalid IRI as they do for `rml:IRI` (since rml-core `c0be2aa`, 2026-01; the case's output dates from 2025-10), so its adaptation makes it an error case.
+- Deferred until upstream fixes them, because no engine can pass them: `rml-io-registry` `RMLIOREGTC0004l`, `0005l` and `0006l` (the query selects a column the table lacks) and `RMLIOREGTC0006h` (it expects an error that SQL Server's case-insensitive default collation does not raise; its adaptation stays for when the deferral ends).
+- An adaptation names its upstream pull request or issue (`issue`) once it is opened, and is deleted once the pin moves past the fix; a deferral names it in its reason.
 - The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLIOREGTC0006c` is an error case that also names an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
 - `report-module` is the `module_id` of the implementation report's `modules.csv` for the five suites listed there, else `null`.
 
@@ -158,7 +159,9 @@ so an IRI template or a vocabulary IRI is never mistaken for a download. The ove
 set; the case's list is sorted.
 
 `Services.standard` holds one `Service` per name. `unavailable()` says why a service cannot be used (no Docker,
-`--offline`, MQTT, which is out of scope), and the case is skipped with that reason. `open(workDir)` reserves the service for
+`--offline`, MQTT, which is out of scope), and the case is skipped with that reason. The Docker check (README:
+Services) also runs a probe container, because Testcontainers waits without a timeout on a Docker that answers its API
+but starts no container. `open(workDir)` reserves the service for
 one case and returns a `Session` with the placeholders of the mapping; `Services.open` reserves a case's services in name
 order, so cases that need several never wait for each other in a cycle. The session is held while the engine runs and
 released before judging. A stream case hands its messages to the sessions (`Lease.feed`, one message per file of the
@@ -274,7 +277,7 @@ What was found about Jena 6.2 (the version of the build), which the rules depend
 - **`IsoMatcher` treats a triple term as one node**, so it does not map blank nodes inside it: two datasets that differ only in the labels of such blank nodes come out different. `DatasetComparator` therefore encodes a triple term that holds a blank node as a fresh blank node plus one quad per component, in a marker graph; the matcher then maps the inner blank nodes together with the outer ones. Triple terms without blank nodes are compared as ordinary nodes.
 - **N3.** `Lang.N3` uses the Turtle parser. Formulas (`{ … }`) and `=>` are errors, reported with the note that N3 is read as Turtle.
 - **Speed.** `IsoMatcher` is simple and slow by its own description, which is why only the quads with blank nodes reach it. A very large output with many blank nodes can take long to compare.
-- An upstream expected output that is not valid RDF (rml-core's `RMLTC0027b-JSON` has a space in an IRI) fails the case with the parse error.
+- An upstream expected output that is not valid RDF fails the case with the parse error.
 
 ## Outcomes and expectations
 

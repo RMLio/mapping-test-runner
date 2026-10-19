@@ -3,4 +3,8 @@ name: rml-core
 source: {repo: https://github.com/kg-construct/rml-core, commit: 82ab28d46803ba66a83c133f1db371a60116f84d, path: test-cases}
 report-module: RML-Core
 cases:
-  RMLTC0027b-JSON: {deferred: "the expected output has IRIs with a space, which N-Quads forbids (rml:UnsafeIRI, rml-core#72)"}
+  RMLTC0027b-JSON:
+    adaptation:
+      error: true
+      outputs: []
+      reason: "rml:UnsafeIRI only skips percent-encoding; a template value with a space gives no valid IRI, which the term generation rules make a data error, as for rml:IRI"

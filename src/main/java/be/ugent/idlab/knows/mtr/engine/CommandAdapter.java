@@ -16,9 +16,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * Runs an engine through its command line. The engine is described by a YAML file:
@@ -344,20 +348,27 @@ public final class CommandAdapter implements EngineAdapter {
     }
 
     /**
-     * Stops a process and everything it started. The process is asked to end first, so its shutdown hooks can complete
-     * its output (on Windows this ends it at once), and is killed after the grace period. An interrupt while waiting
-     * is kept for the caller.
+     * Stops a process and everything it started. The process and its descendants are asked to end first and get the
+     * grace period together, so the shutdown hooks of an engine behind a wrapper script can complete its output too
+     * (on Windows this ends them at once). Then whatever is left is killed, including descendants started meanwhile.
+     * The descendants are listed before the process ends, since an ended process no longer has any. An interrupt
+     * while waiting is kept for the caller.
      */
     private static void stop(Process process) {
         List<ProcessHandle> descendants = process.descendants().toList();
         boolean interrupted = Thread.interrupted();
         try {
             process.destroy();
-            process.waitFor(GRACE.toSeconds(), TimeUnit.SECONDS);
+            descendants.forEach(ProcessHandle::destroy);
+            CompletableFuture<?>[] exits = Stream.concat(Stream.of(process.toHandle()), descendants.stream())
+                    .map(ProcessHandle::onExit).toArray(CompletableFuture[]::new);
+            CompletableFuture.allOf(exits).get(GRACE.toSeconds(), TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             interrupted = true;
+        } catch (ExecutionException | TimeoutException e) {
+            // the grace period is over: whatever is left is killed below
         }
-        descendants.forEach(ProcessHandle::destroyForcibly);
+        Stream.concat(descendants.stream(), process.descendants()).forEach(ProcessHandle::destroyForcibly);
         process.destroyForcibly();
         try {
             process.waitFor(KILL_WAIT.toSeconds(), TimeUnit.SECONDS);

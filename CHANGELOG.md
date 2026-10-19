@@ -13,10 +13,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - `RMLTTC0005a`, `b` and `RMLTTC0006b`–`e` are adapted with `rml:encoding` and `rml:compression` on the Target, as the spec has them since rml-io#44.
+- `RMLTC0027b-JSON` is adapted to an error case: the term generation rules make an invalid `rml:UnsafeIRI` a data error.
+- The adaptations and deferrals name the upstream pull requests opened for them.
 - The overlay's `stream` entry is a topic and a list of message files, one message each.
 - MappingWeaver's engine file lives in the MappingWeaver repository; `engines/` keeps rmlmapper's.
-- A stopped engine (a timeout, an interrupted run, a stream case) gets 5 s to end before it is killed.
+- A stopped engine (a timeout, an interrupted run, a stream case) and the processes it started get 5 s to end before they are killed.
 - HANDBOOK: the agent request contract follows the software-handbook contract of 2026-10-14.
+- SQL Server driver 13.6.1, SpotBugs 4.10.5.
+
+### Fixed
+- A Docker that answers but starts no container stops the run with a message within 60 s: the runner first runs `alpine:3 echo hello`.
 
 ## [0.1.2] - 2026-10-14
 

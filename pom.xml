@@ -43,8 +43,8 @@
         <testcontainers.version>2.0.5</testcontainers.version>
         <mysql.version>26.7.0</mysql.version>
         <postgresql.version>42.7.14</postgresql.version>
-        <mssql.version>13.6.0.jre11</mssql.version>
-        <!-- also the version of the broker image in Kafka.java -->
+        <mssql.version>13.6.1.jre11</mssql.version>
+        <!-- Kafka.java runs the broker image of the same version -->
         <kafka.version>4.3.1</kafka.version>
         <java-websocket.version>1.6.0</java-websocket.version>
         <junit.version>5.14.4</junit.version>
@@ -253,7 +253,7 @@
                 <plugin>
                     <groupId>com.github.spotbugs</groupId>
                     <artifactId>spotbugs-maven-plugin</artifactId>
-                    <version>4.10.3.0</version>
+                    <version>4.10.5.0</version>
                     <configuration>
                         <excludeFilterFile>spotbugs-exclude.xml</excludeFilterFile>
                     </configuration>
@@ -262,7 +262,7 @@
                         <dependency>
                             <groupId>com.github.spotbugs</groupId>
                             <artifactId>spotbugs</artifactId>
-                            <version>4.10.3</version>
+                            <version>4.10.5</version>
                         </dependency>
                     </dependencies>
                 </plugin>

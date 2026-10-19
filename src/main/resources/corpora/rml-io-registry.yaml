@@ -12,23 +12,25 @@ cases:
       outputs: [output.nq]
       files: adaptations/rml-io-registry/RMLIOREGTC0005d
       reason: "the NULL case of MySQL's RMLIOREGTC0004c (same mapping and data), flagged as an error case and without its output; its title belongs to RMLIOREGTC0005c"
-      issue: https://github.com/kg-construct/rml-io-registry/issues/68
+      issue: https://github.com/kg-construct/rml-io-registry/pull/72
   RMLIOREGTC0006d:
     adaptation:
       error: false
       outputs: [output.nq]
       files: adaptations/rml-io-registry/RMLIOREGTC0006d
       reason: "the NULL case of MySQL's RMLIOREGTC0004c (same mapping and data), flagged as an error case and without its output; its title belongs to RMLIOREGTC0006c"
-      issue: https://github.com/kg-construct/rml-io-registry/issues/68
+      issue: https://github.com/kg-construct/rml-io-registry/pull/72
   RMLIOREGTC0005e:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0005e
       reason: "resource.sql is MySQL's (USE test, test.Person), which PostgreSQL rejects before the engine runs; the adapted seed is its PostgreSQL form"
+      issue: https://github.com/kg-construct/rml-io-registry/pull/70
   RMLIOREGTC0006h:
-    deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise"
+    deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise (rml-io-registry#71)"
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0006h
       reason: "the SQL Server case names MySQL's driver and credentials, so its SQL Server seed goes to MySQL; the adapted mapping names SQL Server's, as RMLIOREGTC0006g does"
-  RMLIOREGTC0004l: {deferred: "the query selects NoColumnName, which the table does not have"}
-  RMLIOREGTC0005l: {deferred: "the query selects NoColumnName, which the table does not have"}
-  RMLIOREGTC0006l: {deferred: "the query selects NoColumnName, which the table does not have"}
+      issue: https://github.com/kg-construct/rml-io-registry/pull/71
+  RMLIOREGTC0004l: {deferred: "the query selects NoColumnName, which the table does not have (rml-io-registry#66)"}
+  RMLIOREGTC0005l: {deferred: "the query selects NoColumnName, which the table does not have (rml-io-registry#66)"}
+  RMLIOREGTC0006l: {deferred: "the query selects NoColumnName, which the table does not have (rml-io-registry#66)"}

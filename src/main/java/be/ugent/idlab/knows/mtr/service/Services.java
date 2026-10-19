@@ -1,17 +1,27 @@
 package be.ugent.idlab.knows.mtr.service;
 
+import be.ugent.idlab.knows.mtr.MtrException;
 import be.ugent.idlab.knows.mtr.corpus.StreamFeed;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
 import org.testcontainers.DockerClientFactory;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.startupcheck.OneShotStartupCheckStrategy;
 
 /** The services of a run, by the names that cases require. Stopping them stops every container that was started. */
 public final class Services implements AutoCloseable {
@@ -156,16 +166,63 @@ public final class Services implements AutoCloseable {
         }
     }
 
-    /** Asks Testcontainers once whether Docker can be reached, when the first case needs it. */
+    /**
+     * Checks once, when the first case needs Docker, whether Docker can be reached and runs the probe
+     * {@code alpine:3 echo hello}. A probe that fails, an image pull for instance, makes Docker unavailable, so its
+     * cases are skipped. A probe that does not end within {@link #PROBE_TIMEOUT} stops the run, for this and every
+     * later case: Docker answers but starts no container, which would hang each case inside Testcontainers, and it
+     * needs a restart.
+     */
     private static final class DockerCheck implements BooleanSupplier {
+        private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(60);
+
         private Boolean available;
+        private MtrException hung;
 
         @Override
         public synchronized boolean getAsBoolean() {
+            if (hung != null) {
+                throw hung;
+            }
             if (available == null) {
-                available = DockerClientFactory.instance().isDockerAvailable();
+                try {
+                    available = DockerClientFactory.instance().isDockerAvailable() && probe();
+                } catch (MtrException e) {
+                    hung = e;
+                    throw e;
+                }
             }
             return available;
+        }
+
+        /** Returns whether the probe ran; throws when it did not end in time. */
+        private static boolean probe() {
+            ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+                Thread thread = new Thread(r, "docker-probe");
+                thread.setDaemon(true);
+                return thread;
+            });
+            Future<?> run = executor.submit(() -> {
+                try (GenericContainer<?> probe = new GenericContainer<>("alpine:3").withCommand("echo", "hello")
+                        .withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(PROBE_TIMEOUT))) {
+                    probe.start();
+                }
+            });
+            try {
+                run.get(PROBE_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
+                return true;
+            } catch (TimeoutException e) {
+                run.cancel(true);
+                throw new MtrException("Docker answers but did not run alpine:3 echo hello within "
+                        + PROBE_TIMEOUT.toSeconds() + " s; restart Docker (or the machine) and run again", e);
+            } catch (ExecutionException e) {
+                return false;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new MtrException("interrupted while checking Docker", e);
+            } finally {
+                executor.shutdownNow();
+            }
         }
     }
 }
