@@ -167,11 +167,11 @@ public final class Services implements AutoCloseable {
     }
 
     /**
-     * Checks once, when the first case needs Docker, whether Docker can be reached and runs the probe
-     * {@code alpine:3 echo hello}. A probe that fails, an image pull for instance, makes Docker unavailable, so its
-     * cases are skipped. A probe that does not end within {@link #PROBE_TIMEOUT} stops the run, for this and every
-     * later case: Docker answers but starts no container, which would hang each case inside Testcontainers, and it
-     * needs a restart.
+     * Checks once, when the first case needs Docker, whether Testcontainers reaches Docker (which starts its Ryuk
+     * container) and runs the probe {@code alpine:3 echo hello}. A check that fails, an image pull for instance,
+     * makes Docker unavailable, so its cases are skipped. A check that does not end within {@link #PROBE_TIMEOUT}
+     * stops the run, for this and every later case: Docker answers but starts no container, which would hang each
+     * case inside Testcontainers, and it needs a restart.
      */
     private static final class DockerCheck implements BooleanSupplier {
         private static final Duration PROBE_TIMEOUT = Duration.ofSeconds(60);
@@ -186,7 +186,7 @@ public final class Services implements AutoCloseable {
             }
             if (available == null) {
                 try {
-                    available = DockerClientFactory.instance().isDockerAvailable() && probe();
+                    available = probe();
                 } catch (MtrException e) {
                     hung = e;
                     throw e;
@@ -195,25 +195,28 @@ public final class Services implements AutoCloseable {
             return available;
         }
 
-        /** Returns whether the probe ran; throws when it did not end in time. */
+        /** Returns whether Docker is reachable and the probe ran; throws when the check did not end in time. */
         private static boolean probe() {
             ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
                 Thread thread = new Thread(r, "docker-probe");
                 thread.setDaemon(true);
                 return thread;
             });
-            Future<?> run = executor.submit(() -> {
+            Future<Boolean> run = executor.submit(() -> {
+                if (!DockerClientFactory.instance().isDockerAvailable()) {
+                    return false;
+                }
                 try (GenericContainer<?> probe = new GenericContainer<>("alpine:3").withCommand("echo", "hello")
                         .withStartupCheckStrategy(new OneShotStartupCheckStrategy().withTimeout(PROBE_TIMEOUT))) {
                     probe.start();
                 }
+                return true;
             });
             try {
-                run.get(PROBE_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
-                return true;
+                return run.get(PROBE_TIMEOUT.toSeconds(), TimeUnit.SECONDS);
             } catch (TimeoutException e) {
                 run.cancel(true);
-                throw new MtrException("Docker answers but did not run alpine:3 echo hello within "
+                throw new MtrException("Docker answers but did not start a container within "
                         + PROBE_TIMEOUT.toSeconds() + " s; restart Docker (or the machine) and run again", e);
             } catch (ExecutionException e) {
                 return false;

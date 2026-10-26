@@ -1,4 +1,4 @@
 # rml-fnml at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-fnml
-source: {repo: https://github.com/kg-construct/rml-fnml, commit: dc9ac9acdafb01c3edfc119a6cdcd2706f768662, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-fnml, commit: f573f7985cdda8d12db1df2bb5ff2a0209f6e43e, path: test-cases}
 report-module: RML-FNML

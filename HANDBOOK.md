@@ -49,7 +49,7 @@ Where things live:
 
 ## Agent request contract (for AI agents/LLMs)
 
-<!-- software-handbook contract: 2026-10-14 -->
+<!-- software-handbook contract: 2026-10-19 -->
 
 Every implementation request handled by an AI agent/LLM follows these constraints:
 
@@ -62,10 +62,10 @@ Every implementation request handled by an AI agent/LLM follows these constraint
 - Leave the code leaner after every request: remove what the change makes redundant (duplicate tests, parameters and options that no longer do anything, helpers that duplicate each other, comments that only repeat the code), and reuse shared functionality instead of adding a local variant. Use compiler warnings (`mvn compile`), SpotBugs (`mvn compile spotbugs:check`, see Build and test) and IDE inspection to find unused code, and keep Javadoc valid, because CI runs a Javadoc check.
 - Fix a transient environment problem (a stale PATH, a shell or editor that needs a restart) in the environment, by restarting or reconfiguring it; add no code that works around it.
 - **Push back** when a request would violate an established principle (e.g. breaking test hermeticity). Explain the principle and suggest a documentation-only fix instead of silently implementing the harmful change.
-- Update this handbook so the change is documented as well as implemented.
-  - Document only the latest state, integrated in the surrounding narrative (principles, behavior, rationale), including the choices made and why.
+- Keep necessary internal implementation guidance and rationale in this handbook; put end-user and developer-facing setup, usage and workflows in the README. Give each fact one home and cross-reference rather than duplicate it.
+  - Update only the documentation affected by the change, integrated into the relevant existing section.
   - This contract holds only general rules for handling a request; project-specific guidance goes in the chapter on that topic.
-- Do not stop at making tests green; align the implementation with the specification or intended design, and document the semantic reason in this handbook.
+- Do not stop at making tests green; align the implementation with the specification or intended design, and document necessary semantic rationale in this handbook.
 - Update existing tests (code or fixtures) in the same patch when the change requires it, and list each update with its reason in the hand-over. Never weaken a test only to make it pass.
 - Update `CHANGELOG.md` for every change, internal ones included (tests, CI, refactoring, removed code): keep `## Unreleased` a short summary of what changed since the last release. A feature that is new since the last release is one Added line, which later fixes update instead of getting lines of their own. Each line covers one concern; changes of the same concern share a line (such as editorial changes, or updated dependency versions). A line states what is true now, without the old behavior; a fix that only removes a divergence that should not have existed (one part behaving unlike the rest) gets a few words in the line of its concern at most.
 - Before handing over, review the patch as the maintainer would (correctness, leaner code and docs, changelog) and fix what you find, so the maintainer's review is the last round.
@@ -133,20 +133,26 @@ over a folder of that name.
 `proposed` is the corpus of the cases the runner proposes upstream, while upstream lacks them. Its overlay has no
 `source`, and its cases are in the jar (`corpora/proposed/`, with a `metadata.csv` in the format of the suite they are
 proposed for), so `Corpora.load` reads them there and `fetch` has nothing to download. A case moves out once upstream
-has it and the pin of its suite includes it. It holds `RMLIOREGTC0013a`, a WebSocket case for rml-io-registry in the form
-of its Kafka case `RMLIOREGTC0009a`, with two messages and an `@base` for its relative IRIs.
+has it and the pin of its suite includes it. Its `metadata.csv` has rml-core's columns, `base_iri` included, and each
+row gives the `specification` of its suite. It holds:
+
+- the WebSocket case `RMLIOREGTC0013a` for rml-io-registry, in the form of its Kafka case `RMLIOREGTC0009a`, with two
+  messages and an `@base` for its relative IRIs;
+- the cases that update-plan's algebra and IR docs propose for rml-core, rml-io, rml-fnml and rml-lv, each with an id
+  that upstream does not use yet, in the group of the cases it extends. They share one setup: the base IRI
+  `http://example.com/`, one logical source per triples map (so triples maps over the same file and iterator have
+  effectively equal logical sources), and the input file names that the suite's `make-metadata.py` recognizes (the
+  rml-fnml proposal teaches it `data.json`), so a case moves upstream unchanged.
 
 Choices per corpus (the overlays say what upstream lacks; everything else is derived):
 
 - `rml-io` `RMLSTC0006a` names `$CONNECTIONDSN`, `$USERNAME` and `$PASSWORD` but no database and no `resource.sql`. Its adaptation adds a `resource.sql` that loads its `Friends.csv` into MySQL (`id` and `age` as `INTEGER`, so `age` maps to `xsd:integer` as the expected output says), and the overlay requires `mysql`. The engine infers the driver from the DSN.
-- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed: `student.json` as one message on `topic`; the runner has no MQTT broker, so `0010a` is skipped. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output.
-- `rml-io` `RMLTTC0004a`, `b`, `e`, `f` and `g` expect a JSON-LD, N3, RDF/JSON, RDF/XML or Turtle target, but `metadata.csv` gives `application/n-quads` as its format; their adaptations list the outputs without a format, so the files are read by their extension. `rml-io-registry` `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL, and `RMLIOREGTC0006h` names MySQL's driver for its SQL Server seed; their adaptations replace the seed and the mapping.
-- `rml-io` `RMLSTC0009a` flags a CSV with a quoted header line as an error, but ships its output; RFC 4180 and the CSVW tabular model read the quotes as syntax, so its adaptation makes it a positive case.
-- `rml-io` `RMLTTC0005a`, `b` and `RMLTTC0006b`–`e` put `rml:encoding` or `rml:compression` on the Logical Target. The spec moved both to the Target in rml-io#44 (2024-03), where its ontology, shapes and examples have them; the cases date from 2023. Their adaptations put the property inside `rml:target [ … ]`.
+- `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed: `student.json` as one message on `topic`; the runner has no MQTT broker, so `0010a` is skipped. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output. `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL; its adaptation replaces the seed.
+- `rml-io-registry` `RMLIOREGTC0001b`, `0002b` and `0003b` expect an error for a reference to a CSV column, JSON key or XML path that the record lacks, which the reference formulation texts of io-registry make NULL (2025-10; the error flags date from 2025-02). Each mapping's only object map reads that reference, so their adaptations make them positive cases with an empty output.
 - `rml-core` `RMLTC0027b-JSON` expects IRIs with a space from an `rml:UnsafeIRI` template. `rml:UnsafeIRI` only skips the percent-encoding, and the term generation rules raise a data error for an invalid IRI as they do for `rml:IRI` (since rml-core `c0be2aa`, 2026-01; the case's output dates from 2025-10), so its adaptation makes it an error case.
-- Deferred until upstream fixes them, because no engine can pass them: `rml-io-registry` `RMLIOREGTC0004l`, `0005l` and `0006l` (the query selects a column the table lacks) and `RMLIOREGTC0006h` (it expects an error that SQL Server's case-insensitive default collation does not raise; its adaptation stays for when the deferral ends).
+- `rml-io-registry` `RMLIOREGTC0006h` is deferred, because no engine can pass it: it expects an error that SQL Server's case-insensitive default collation does not raise.
 - An adaptation names its upstream pull request or issue (`issue`) once it is opened, and is deleted once the pin moves past the fix; a deferral names it in its reason.
-- The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLIOREGTC0006c` is an error case that also names an output (judged by the error flag); rml-cc's remote `input1` and io-registry's `text.csv` format describe inputs, which the runner copies without reading their metadata.
+- The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLIOREGTC0006c` is an error case that also names an output (judged by the error flag); rml-cc's remote `input1` describes an input, which the runner copies without reading its metadata.
 - `report-module` is the `module_id` of the implementation report's `modules.csv` for the five suites listed there, else `null`.
 
 ## Services
@@ -160,8 +166,8 @@ set; the case's list is sorted.
 
 `Services.standard` holds one `Service` per name. `unavailable()` says why a service cannot be used (no Docker,
 `--offline`, MQTT, which is out of scope), and the case is skipped with that reason. The Docker check (README:
-Services) also runs a probe container, because Testcontainers waits without a timeout on a Docker that answers its API
-but starts no container. `open(workDir)` reserves the service for
+Services) runs Testcontainers' own check, which starts its Ryuk container, and a probe container under one timeout,
+because Testcontainers waits without a timeout on a Docker that answers its API but starts no container. `open(workDir)` reserves the service for
 one case and returns a `Session` with the placeholders of the mapping; `Services.open` reserves a case's services in name
 order, so cases that need several never wait for each other in a cycle. The session is held while the engine runs and
 released before judging. A stream case hands its messages to the sessions (`Lease.feed`, one message per file of the

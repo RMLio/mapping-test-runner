@@ -108,6 +108,10 @@ class CorporaTest {
         assertEquals(List.of("websocket"), websocket.requires());
         assertEquals(List.of("student1.json", "student2.json"), websocket.stream().messages());
         proposed.check(proposed.cases());
+        for (Case c : proposed.cases()) {
+            c.inputs().forEach(input -> assertTrue(Files.isRegularFile(c.dir().resolve(input.file())), input.file()));
+            c.expectedOutputs().forEach(output -> assertTrue(Files.isRegularFile(c.expectedFile(output)), output.file()));
+        }
     }
 
     @Test

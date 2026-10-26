@@ -1,0 +1,10 @@
+@prefix rml: <http://w3id.org/rml/> .
+@prefix ex: <http://example.com/> .
+@base <http://example.com/base/> .
+
+<TriplesMap1> a rml:TriplesMap;
+  rml:subjectMap [ rml:constant ex:s ];
+  rml:predicateObjectMap [
+      rml:predicate ex:p;
+      rml:objectMap [ rml:constant "v" ]
+    ] .

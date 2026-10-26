@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+- The `proposed` corpus holds the cases proposed for rml-core, rml-io, rml-fnml and rml-lv: multi-valued references, joins, blank nodes, a triples map without logical source, an empty CSV value, logical targets of joins and of named graphs, multi-valued function parameters, and logical-view indexes and joins.
+
+### Changed
+- rml-fnml, rml-io, rml-io-registry and rml-lv are pinned at upstream `main` of 2026-10-23; the adaptations and deferrals fixed there are removed.
+- `RMLIOREGTC0001b`, `0002b` and `0003b` are adapted to positive cases with an empty output: the io-registry texts make a reference without value NULL.
+- `RMLTC0027b-JSON`'s adaptation names rml-core#276.
+
+### Fixed
+- A Docker that answers but starts no container also stops the run within 60 s when Testcontainers' own Ryuk container is the one that hangs.
+
 ## [0.1.3] - 2026-10-19
 
 ### Added

@@ -136,7 +136,7 @@ An error case passes when the engine reports a failure within the timeout, whate
 | `rml-cc` | [kg-construct/rml-cc](https://github.com/kg-construct/rml-cc) | RML-CC |
 | `rml-lv` | [kg-construct/rml-lv](https://github.com/kg-construct/rml-lv) | RML-LV |
 | `rml-star` | [kg-construct/rml-star](https://github.com/kg-construct/rml-star) | no |
-| `proposed` | cases proposed upstream, in the runner's jar: `RMLIOREGTC0013a` (WebSocket) for rml-io-registry | no |
+| `proposed` | cases proposed upstream, in the runner's jar, for rml-core, rml-io, rml-io-registry, rml-fnml and rml-lv | no |
 
 Each kg-construct corpus is an [overlay](#overlay) in the runner's jar whose `source` pins the suite at a commit, so a runner
 version pins its corpora. `mtr fetch` downloads the suite's archive at that commit and keeps its `test-cases` folder in
@@ -173,9 +173,9 @@ one partition and publishes the feed on it.
 
 Running the `sqlserver` cases accepts the [SQL Server Developer license](https://go.microsoft.com/fwlink/?linkid=857698)
 for the container. A seed script that fails makes the case `failed` with the database's message. Without Docker the
-database and Kafka cases are skipped. Before the first of them, the runner runs `alpine:3 echo hello`: when that fails,
-Docker counts as unavailable, and when it does not end within 60 s, the run stops with exit status 2, since Docker then
-needs a restart.
+database and Kafka cases are skipped. Before the first of them, the runner connects to Docker and runs
+`alpine:3 echo hello`: when that fails, Docker counts as unavailable, and when it does not end within 60 s, the run stops
+with exit status 2, since Docker then needs a restart.
 
 ## Engine file
 

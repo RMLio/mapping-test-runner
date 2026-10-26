@@ -1,6 +1,6 @@
 # rml-io at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-io
-source: {repo: https://github.com/kg-construct/rml-io, commit: c0c5902bc547f7867afe746625ed18d418b06cdb, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-io, commit: 0cb26a245ca700d05d98bd1b6c3b88831cab5c2c, path: test-cases}
 report-module: RML-IO
 cases:
   RMLSTC0006a:
@@ -9,65 +9,3 @@ cases:
       files: adaptations/rml-io/RMLSTC0006a
       reason: "the case names $CONNECTIONDSN, $USERNAME and $PASSWORD but no database; resource.sql seeds MySQL with Friends.csv"
       issue: https://github.com/kg-construct/rml-io/pull/177
-  RMLTTC0004a:
-    adaptation:
-      outputs: [default.nq, dump1.jsonld]
-      reason: "metadata.csv gives application/n-quads as the format of dump1.jsonld; without it, the file is read by its extension"
-      issue: https://github.com/kg-construct/rml-io/pull/180
-  RMLTTC0004b:
-    adaptation:
-      outputs: [default.nq, dump1.n3]
-      reason: "metadata.csv gives application/n-quads as the format of dump1.n3; without it, the file is read by its extension"
-      issue: https://github.com/kg-construct/rml-io/pull/180
-  RMLTTC0004e:
-    adaptation:
-      outputs: [default.nq, dump1.rdfjson]
-      files: adaptations/rml-io/RMLTTC0004e
-      reason: "metadata.csv gives application/n-quads as the format of dump1.rdfjson; without it, the file is read by its extension. The integer values of dump1.rdfjson are JSON numbers, which RDF/JSON does not allow; the adapted file writes them as strings"
-      issue: https://github.com/kg-construct/rml-io/pull/180
-  RMLTTC0004f:
-    adaptation:
-      outputs: [default.nq, dump1.rdfxml]
-      reason: "metadata.csv gives application/n-quads as the format of dump1.rdfxml; without it, the file is read by its extension"
-      issue: https://github.com/kg-construct/rml-io/pull/180
-  RMLTTC0004g:
-    adaptation:
-      outputs: [default.nq, dump1.ttl]
-      reason: "metadata.csv gives application/n-quads as the format of dump1.ttl; without it, the file is read by its extension"
-      issue: https://github.com/kg-construct/rml-io/pull/180
-  RMLSTC0009a:
-    adaptation:
-      error: false
-      outputs: [output.nq]
-      reason: "error=true for a CSV whose header is quoted, but the case ships its output.nq; RFC 4180 and the CSVW tabular model read the quotes as syntax"
-      issue: https://github.com/kg-construct/rml-io/pull/178
-  RMLTTC0005a:
-    adaptation:
-      files: adaptations/rml-io/RMLTTC0005a
-      reason: "rml:encoding on the Logical Target, where rml-io#44 moved it to the Target"
-      issue: https://github.com/kg-construct/rml-io/pull/179
-  RMLTTC0005b:
-    adaptation:
-      files: adaptations/rml-io/RMLTTC0005b
-      reason: "rml:encoding on the Logical Target, where rml-io#44 moved it to the Target"
-      issue: https://github.com/kg-construct/rml-io/pull/179
-  RMLTTC0006b:
-    adaptation:
-      files: adaptations/rml-io/RMLTTC0006b
-      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
-      issue: https://github.com/kg-construct/rml-io/pull/179
-  RMLTTC0006c:
-    adaptation:
-      files: adaptations/rml-io/RMLTTC0006c
-      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
-      issue: https://github.com/kg-construct/rml-io/pull/179
-  RMLTTC0006d:
-    adaptation:
-      files: adaptations/rml-io/RMLTTC0006d
-      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
-      issue: https://github.com/kg-construct/rml-io/pull/179
-  RMLTTC0006e:
-    adaptation:
-      files: adaptations/rml-io/RMLTTC0006e
-      reason: "rml:compression on the Logical Target, where rml-io#44 moved it to the Target"
-      issue: https://github.com/kg-construct/rml-io/pull/179

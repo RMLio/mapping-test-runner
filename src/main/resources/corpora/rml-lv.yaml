@@ -1,4 +1,4 @@
 # rml-lv at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-lv
-source: {repo: https://github.com/kg-construct/rml-lv, commit: 1f3d44e13605c3169639e516ccdb8d9b38f434b1, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-lv, commit: da6ce412ab32627513c623e6688ef89530248bb4, path: test-cases}
 report-module: RML-LV

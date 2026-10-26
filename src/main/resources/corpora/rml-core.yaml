@@ -8,3 +8,4 @@ cases:
       error: true
       outputs: []
       reason: "rml:UnsafeIRI only skips percent-encoding; a template value with a space gives no valid IRI, which the term generation rules make a data error, as for rml:IRI"
+      issue: https://github.com/kg-construct/rml-core/pull/276
