@@ -35,7 +35,7 @@ The Maven coordinates of the runner are:
 <dependency>
     <groupId>be.ugent.idlab.knows</groupId>
     <artifactId>mapping-test-runner</artifactId>
-    <version>0.1.3</version>
+    <version>0.1.4</version>
 </dependency>
 ```
 

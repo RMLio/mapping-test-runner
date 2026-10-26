@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.1.4] - 2026-10-26
+
 ### Added
 - The `proposed` corpus holds the cases proposed for rml-core, rml-io, rml-fnml and rml-lv: multi-valued references, joins, blank nodes, a triples map without logical source, an empty CSV value, logical targets of joins and of named graphs, multi-valued function parameters, and logical-view indexes and joins.
 
@@ -62,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Outcomes (`passed`, `failed`, `error`, `no-error`, `timeout`, `skipped`, `inapplicable`), error cases, expectations in `expected-results.csv` with regressions and unexpected passes, and the renderings of a report: `mtr report --md` and `--junit`, `mtr diff`, `mtr compare` and `mtr export` (implementation-report CSV).
 - Release tooling and CI: a runnable jar on Maven Central through the `release` profile, `RELEASE.md`, `bump-version.sh`, and a GitLab pipeline with the changelog and Javadoc checks and the test job.
 
+[0.1.4]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.0...v0.1.1

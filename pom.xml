@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>be.ugent.idlab.knows</groupId>
     <artifactId>mapping-test-runner</artifactId>
-    <version>0.1.4-SNAPSHOT</version>
+    <version>0.1.4</version>
     <name>mapping-test-runner</name>
     <packaging>jar</packaging>
     <url>https://github.com/RMLio/mapping-test-runner</url>
