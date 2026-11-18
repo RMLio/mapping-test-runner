@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+- Maven Central deployments are named after the artifact and its version, such as `mapping-test-runner 0.1.5`.
+- HANDBOOK: the agent request contract follows the software-handbook contract of 2026-11-18.
+
 ## [0.1.4] - 2026-10-26
 
 ### Added
