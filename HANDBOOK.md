@@ -157,7 +157,7 @@ Choices per corpus (the overlays say what upstream lacks; everything else is der
   since rml-io-registry#37 moved them away from the canonical form that the SQL section says SHOULD be chosen;
   their adaptations give the canonical forms, such as `2.0E1` and `1.65E0`.
   A single-precision column (`REAL`, `FLOAT4`) takes the canonical form of the value its driver gives as text, `1.65E0`,
-  not of that value widened to a double, `1.649999976158142E0` (a provisional reading).
+  not of that value widened to a double, `1.649999976158142E0` (the user, 2026-12-01).
   `rml-io` `RMLTTC0002q` expects `"3.3E1"^^xsd:double` for the JSON `33` under a datatype map (since rml-io `7f59212`),
   so its adaptation keeps the natural form `"33"`.
 - `rml-io-registry` `RMLIOREGTC0012i` reads the columns `ID` and `Name` into `http://example.com/{ID}/{Name}`, with a class and `ex:id`, while its data has the columns `'id'`, `'name'` and `'age'` and its output has `http://example.org/{id}` with `foaf:name` and `foaf:age`;
