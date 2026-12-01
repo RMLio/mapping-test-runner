@@ -2,3 +2,5 @@
 name: rml-cc
 source: {repo: https://github.com/kg-construct/rml-cc, commit: d97fddf0f769f352d256a96b93544f3dfd192ffc, path: test-cases}
 report-module: RML-CC
+# the expected outputs resolve the relative templates against http://example.com/base/, rmlmapper's default
+defaults: {base-iri: "http://example.com/base/"}
