@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - `RMLTTC0002q` and rml-io-registry's eight SQL double cases (`RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t`, `0006w`) are adapted to RML-Core's lexical forms: the natural lexical form under a datatype map, and the canonical `xsd:double` form for SQL doubles.
 - rml-cc's cases run with the base IRI `http://example.com/base/`, which their expected outputs resolve the relative templates against.
-- `RMLIOREGTC0012i`'s mapping is adapted to its data and expected output, and `RMLIOREGTC0008a`'s output types its JSON integers as `xsd:integer`.
+- `RMLIOREGTC0012i`'s mapping is adapted to its data and expected output.
+- `RMLIOREGTC0008a`'s output types its JSON integers as `xsd:integer`, as `RMLIOREGTC0007a`'s does for the same data.
 - Maven Central deployments are named after the artifact and its version, such as `mapping-test-runner 0.1.5`.
 - The POM's `<scm>` section names the public GitHub repository in valid SCM URLs.
 - HANDBOOK: the agent request contract follows the software-handbook contract of 2026-11-30.
