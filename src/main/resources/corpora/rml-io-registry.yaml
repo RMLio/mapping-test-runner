@@ -44,38 +44,6 @@ cases:
       reason: "resource.sql is MySQL's (USE test, test.Person), which PostgreSQL rejects before the engine runs; the adapted seed is its PostgreSQL form"
       issue: https://github.com/kg-construct/rml-io-registry/pull/70
   RMLIOREGTC0006h: {deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise (asked in rml-io-registry#71)"}
-  RMLIOREGTC0004o:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0004o
-      reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
-  RMLIOREGTC0004t:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0004t
-      reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
-  RMLIOREGTC0004w:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0004w
-      reason: "an SQL double has the canonical xsd:double form of the value the driver gives (1.65E0 for 1.65, 8.025E1 for 80.25), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to non-canonical forms"
-  RMLIOREGTC0005o:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0005o
-      reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
-  RMLIOREGTC0005t:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0005t
-      reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
-  RMLIOREGTC0005w:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0005w
-      reason: "an SQL double has the canonical xsd:double form of the value the driver gives (1.65E0 for 1.65, 8.025E1 for 80.25), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to non-canonical forms"
-  RMLIOREGTC0006t:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0006t
-      reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
-  RMLIOREGTC0006w:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0006w
-      reason: "an SQL double has the canonical xsd:double form of the value the driver gives (1.65E0 for 1.65, 8.025E1 for 80.25), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to non-canonical forms"
   RMLIOREGTC0012i:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0012i

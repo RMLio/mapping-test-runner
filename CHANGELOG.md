@@ -8,10 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
-- The `proposed` corpus holds five rml-cc cases (a named head from a reference, members as IRIs and typed literals, a gather map as graph map, a Cartesian product with an empty set and empty lists allowed, the lists of a gather subject map in the graph of its graph map) two rml-lv cases (a view join without join condition, and a join condition on a field of another join), and an rml-core case (a blank node subject map that two triples maps share).
+- The `proposed` corpus holds five rml-cc cases (a named head from a reference, members as IRIs and typed literals, a gather map as graph map, a Cartesian product with an empty set and empty lists allowed, the lists of a gather subject map in the graph of its graph map) two rml-lv error cases (a view join without join condition, and a join condition on a field of another join), and an rml-core case (a blank node subject map that two triples maps share). `RMLTC0008d-JSON`, a referencing object map without join condition over another logical source, is an error case.
 
 ### Changed
-- `RMLTTC0002q` and rml-io-registry's eight SQL double cases (`RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t`, `0006w`) are adapted to RML-Core's lexical forms: the natural lexical form under a datatype map, and the canonical `xsd:double` form for SQL doubles.
+- `RMLTTC0002q` is adapted to keep the source's lexical form under a datatype map, `"33"^^xsd:double`.
+- `RMLTC0030c-JSON`'s and `RMLTC0030e-JSON`'s join constants are adapted to the number `100`, since join values compare as SPARQL's `=` does and the JSON number 100 never equals the string `"100"`.
 - rml-cc's cases run with the base IRI `http://example.com/base/`, which their expected outputs resolve the relative templates against.
 - `RMLIOREGTC0012i`'s mapping is adapted to its data and expected output.
 - `RMLIOREGTC0008a`'s output types its JSON integers as `xsd:integer`, as `RMLIOREGTC0007a`'s does for the same data.
