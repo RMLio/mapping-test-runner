@@ -21,11 +21,12 @@ import java.util.List;
  * @param duplicates  the number of repeated statements in the default output and the targets
  * @param diff        the difference between the expected and the actual output
  * @param extraFiles  the files the engine wrote beyond the expected ones
+ * @param errorCheck  whether the engine reported the expected error class, or null when it was not checked
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record CaseResult(String corpus, String id, String module, Outcome outcome, Expectation.Status expected,
         String notes, Verdict verdict, boolean adapted, boolean deferred, long durationMs, String message,
-        long duplicates, String diff, List<String> extraFiles) {
+        long duplicates, String diff, List<String> extraFiles, ErrorCheck errorCheck) {
 
     /** Reads the fields that a report omits when empty as empty. */
     public CaseResult {
@@ -47,14 +48,20 @@ public record CaseResult(String corpus, String id, String module, Outcome outcom
     public static CaseResult of(String corpus, Case c, Expectation expectation,
             Outcome outcome) {
         return new CaseResult(corpus, c.id(), c.specification(), outcome, expectation.status(), expectation.notes(),
-                expectation.verdict(outcome), c.adapted(), c.deferred() != null, 0, "", 0, "", List.of());
+                expectation.verdict(outcome), c.adapted(), c.deferred() != null, 0, "", 0, "", List.of(), null);
     }
 
     /** Returns a copy with the engine's run time, failure message, duplicates, diff and extra files. */
     public CaseResult withDetails(long newDurationMs, String newMessage, long newDuplicates, String newDiff,
             List<String> newExtraFiles) {
         return new CaseResult(corpus, id, module, outcome, expected, notes, verdict, adapted, deferred,
-                newDurationMs, newMessage, newDuplicates, newDiff, newExtraFiles);
+                newDurationMs, newMessage, newDuplicates, newDiff, newExtraFiles, errorCheck);
+    }
+
+    /** Returns a copy with an error check. */
+    public CaseResult withErrorCheck(ErrorCheck newErrorCheck) {
+        return new CaseResult(corpus, id, module, outcome, expected, notes, verdict, adapted, deferred, durationMs,
+                message, duplicates, diff, extraFiles, newErrorCheck);
     }
 
     /** Returns a copy with a message. */

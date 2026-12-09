@@ -60,7 +60,7 @@ mtr export report.json
 |---|---|---|
 | `fetch` | Downloads the [built-in corpora](#corpora) (all, or the ones named) into the cache. | 0; 2 when a corpus cannot be fetched |
 | `run` | Runs the engine on the cases of a corpus folder and writes `report.json`. | 0: every case meets its expectation; 1: a regression, or an unexpected pass (unless `--unexpected-pass warn`); 2: a usage or infrastructure error |
-| `report` | Renders a report as markdown (passed out of total per corpus, then the cases that did not pass with their notes) or as JUnit XML. | 0 |
+| `report` | Renders a report as markdown (passed out of total per corpus, the cases that did not pass with their notes, and the error cases whose engine reported another error class) or as JUnit XML. | 0 |
 | `diff` | Lists the cases whose outcome changed between two reports, as markdown for a merge request description. | 0 |
 | `compare` | Checks that two reports, such as two variants of an engine, have the same outcome on every case. | 0: identical; 1: different |
 | `compare-output` | Compares two RDF files as datasets. | 0: equal; 1: different, with the diff on stdout; 2: a usage or parse error |
@@ -124,6 +124,7 @@ its exit status; one that writes nothing, or whose output still changes, gets a 
 | `inapplicable` | Out of scope, as the expectations file declares; the case is not run. | `inapplicable` |
 
 An error case passes when the engine reports a failure within the timeout, whatever it wrote. Empty output is not an error.
+When the overlay names the case's [RER](https://w3id.org/dre/rer) error class and the engine writes an RER report, the report records whether the engine reported that class or a subclass of it; this check leaves the outcome as it is.
 
 ## Corpora
 
@@ -192,7 +193,7 @@ variants:                                                # argument lists insert
   optimizer-off: [--optimizer, R5=off]
 ```
 
-- Placeholders: `{mapping_file}`, `{output_file}`, `{serialization}` (`nquads`, or `ntriples` for a case that expects N-Triples) and `{base_iri}`, plus the names under `vars`. Quote an argument that contains a placeholder, since YAML reads `{` as the start of a mapping. A literal `version` can use the names under `vars`, such as `version: "{release}"`.
+- Placeholders: `{mapping_file}`, `{output_file}`, `{report_file}` (where the engine may write an [RER](https://w3id.org/dre/rer) report, as Turtle), `{serialization}` (`nquads`, or `ntriples` for a case that expects N-Triples) and `{base_iri}`, plus the names under `vars`. Quote an argument that contains a placeholder, since YAML reads `{` as the start of a mapping. A literal `version` can use the names under `vars`, such as `version: "{release}"`.
 - `--set jar=target/engine.jar` overrides a variable; a name that `vars` does not define is an error. The engine runs in the working copy of each case, so a value that names an existing file or folder relative to the current directory is made absolute.
 - `--variant optimizer-off` selects a variant. The argument `"{variant}"` stands alone and is replaced by the variant's arguments, or by nothing when no variant is selected. The report records the variant.
 - Exit status 0 is a completed run, any other status a failure; the message of a failure is the tail of stderr. A run that exceeds the timeout is killed. A stream case uses the same command, and the runner stops it.
@@ -211,6 +212,7 @@ cases:
   RMLSTC0006a: {requires: [mysql]}              # added to the derived services: mysql, postgresql, sqlserver, kafka, websocket, mqtt, internet
   RMLIOREGTC0009a: {stream: {topic: topic, messages: [student.json]}}   # the messages, one per file, and the Kafka topic
   RMLIOREGTC0011a: {deferred: "live DBpedia endpoint"}
+  RMLIOREGTC0004d: {expected-error: "rer:LogicalSourceError"}   # the RER error class a correct engine reports, for an error case
   RMLIOREGTC0006c:
     adaptation:
       error: true                    # replaces the error flag of metadata.csv

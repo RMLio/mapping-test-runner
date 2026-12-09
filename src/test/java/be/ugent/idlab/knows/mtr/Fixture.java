@@ -64,7 +64,7 @@ public final class Fixture {
                 version: "1.2.3"
                 vars: {java: null, classpath: null}
                 command: ["{java}", -cp, "{classpath}", be.ugent.idlab.knows.mtr.FakeEngine, -m, "{mapping_file}",
-                          -o, "{output_file}", "{variant}"]
+                          -o, "{output_file}", -r, "{report_file}", "{variant}"]
                 variants:
                   fail-all: [--fail-all]
                 """);

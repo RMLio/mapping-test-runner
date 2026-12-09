@@ -9,7 +9,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Renders a report as markdown: passed out of total per corpus, then the cases that did not pass. */
+/**
+ * Renders a report as markdown: passed out of total per corpus, the cases that did not pass, and the error cases
+ * whose engine reported another error class than the expected one.
+ */
 public final class MarkdownReport {
     private static final int SHORT_COMMIT = 7;
 
@@ -49,6 +52,20 @@ public final class MarkdownReport {
                         .append(" | ").append(cell(notes(c))).append(" |\n"));
             }
         });
+        List<CaseResult> checked = report.cases().stream().filter(c -> c.errorCheck() != null).toList();
+        if (!checked.isEmpty()) {
+            List<CaseResult> mismatched = checked.stream().filter(c -> !c.errorCheck().matched()).toList();
+            out.append("\n## Error classes\n\n").append(checked.size() - mismatched.size()).append(" of ")
+                    .append(checked.size()).append(" checked error cases reported the expected RER error class.\n");
+            if (!mismatched.isEmpty()) {
+                out.append("\n| Corpus | Case | Expected | Reported |\n|---|---|---|---|\n");
+                mismatched.forEach(c -> out.append("| ").append(cell(c.corpus())).append(" | ").append(cell(c.id()))
+                        .append(" | ").append(cell(c.errorCheck().expected())).append(" | ")
+                        .append(c.errorCheck().reported().isEmpty() ? "none"
+                                : cell(String.join(", ", c.errorCheck().reported())))
+                        .append(" |\n"));
+            }
+        }
         List<String> unexpected = report.withVerdict(Verdict.UNEXPECTED_PASS).stream().map(CaseResult::id).toList();
         if (!unexpected.isEmpty()) {
             out.append("\nUnexpected passes: ").append(String.join(", ", unexpected)).append("\n");

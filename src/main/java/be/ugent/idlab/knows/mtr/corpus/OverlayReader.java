@@ -1,6 +1,7 @@
 package be.ugent.idlab.knows.mtr.corpus;
 
 import be.ugent.idlab.knows.mtr.MtrException;
+import be.ugent.idlab.knows.mtr.Rer;
 import be.ugent.idlab.knows.mtr.YamlConfig;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.nio.file.Files;
@@ -19,7 +20,7 @@ public final class OverlayReader {
     private static final Set<String> ROOT_KEYS = Set.of("name", "source", "report-module", "defaults", "cases");
     private static final Set<String> SOURCE_KEYS = Set.of("repo", "commit", "path");
     private static final Set<String> DEFAULTS_KEYS = Set.of("base-iri");
-    private static final Set<String> CASE_KEYS = Set.of("requires", "deferred", "adaptation", "stream");
+    private static final Set<String> CASE_KEYS = Set.of("requires", "deferred", "adaptation", "stream", "expected-error");
     private static final Set<String> ADAPTATION_KEYS = Set.of("error", "reason", "issue", "outputs", "files");
     private static final Set<String> STREAM_KEYS = Set.of("topic", "messages");
 
@@ -87,7 +88,9 @@ public final class OverlayReader {
                 throw new MtrException(where + ".stream: 'messages' names no file");
             }
         }
-        return new CaseOverlay(requires, deferred, adaptation, stream);
+        String expectedError = YamlConfig.string(node, "expected-error", where, false);
+        return new CaseOverlay(requires, deferred, adaptation, stream,
+                expectedError == null ? null : Rer.errorClass(expectedError, where + ".expected-error"));
     }
 
     private static Adaptation adaptation(JsonNode node, String where, Path folder) {

@@ -2,3 +2,14 @@
 name: rml-lv
 source: {repo: https://github.com/kg-construct/rml-lv, commit: da6ce412ab32627513c623e6688ef89530248bb4, path: test-cases}
 report-module: RML-LV
+cases:
+  RMLLVTC0005a: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0005b: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0005c: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0008a: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0008b: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0008c: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0008d: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0009a: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0009b: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0009c: {expected-error: "rer:OutOfSpec"}

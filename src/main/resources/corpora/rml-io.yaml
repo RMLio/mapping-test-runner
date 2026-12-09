@@ -13,3 +13,5 @@ cases:
     adaptation:
       files: adaptations/rml-io/RMLTTC0002q
       reason: "a datatype map keeps the value's natural lexical form (RML-Core), so the JSON 33 with xsd:double is \"33\"^^xsd:double; rml-io 7f59212 changed the case to the canonical form"
+  RMLSTC0010a: {expected-error: "rer:UnparseableDataError"}
+  RMLSTC0010b: {expected-error: "rer:UnparseableDataError"}

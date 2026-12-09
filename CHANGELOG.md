@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Unreleased
 
 ### Added
+- Every error case of the built-in corpora names the RER error class a correct engine reports (overlay key `expected-error`). An engine file can pass `{report_file}`, and for an engine that writes an RER report there, the report records whether it reported that class, without changing the outcome; `report --md` lists the mismatches.
 - The `proposed` corpus holds five rml-cc cases (a named head from a reference, members as IRIs and typed literals, a gather map as graph map, a Cartesian product with an empty set and empty lists allowed, the lists of a gather subject map in the graph of its graph map) two rml-lv error cases (a view join without join condition, and a join condition on a field of another join), and an rml-core case (a blank node subject map that two triples maps share). `RMLTC0008d-JSON`, a referencing object map without join condition over another logical source, is an error case.
 
 ### Changed

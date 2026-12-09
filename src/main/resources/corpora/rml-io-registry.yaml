@@ -39,11 +39,12 @@ cases:
       reason: "the NULL case of MySQL's RMLIOREGTC0004c (same mapping and data), flagged as an error case and without its output; its title belongs to RMLIOREGTC0006c"
       issue: https://github.com/kg-construct/rml-io-registry/pull/72
   RMLIOREGTC0005e:
+    expected-error: "rer:IteratorSyntaxError"
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0005e
       reason: "resource.sql is MySQL's (USE test, test.Person), which PostgreSQL rejects before the engine runs; the adapted seed is its PostgreSQL form"
       issue: https://github.com/kg-construct/rml-io-registry/pull/70
-  RMLIOREGTC0006h: {deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise (asked in rml-io-registry#71)"}
+  RMLIOREGTC0006h: {deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise (asked in rml-io-registry#71)", expected-error: "rer:LogicalSourceError"}
   RMLIOREGTC0012i:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0012i
@@ -52,3 +53,27 @@ cases:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0008a
       reason: "the output has the JSON integers as plain literals, where the natural mapping gives xsd:integer, as RMLIOREGTC0007a's output does for the same data"
+  RMLIOREGTC0002c: {expected-error: "rer:ReferenceFormulationSyntaxError"}
+  RMLIOREGTC0003c: {expected-error: "rer:IteratorSyntaxError"}
+  RMLIOREGTC0004b: {expected-error: "rer:ReferenceFormulationExecutionError"}
+  RMLIOREGTC0004d: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0004e: {expected-error: "rer:IteratorSyntaxError"}
+  RMLIOREGTC0004g: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0004h: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0004i: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0004j: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0004m: {expected-error: "rer:ReferenceFormulationExecutionError"}
+  RMLIOREGTC0005b: {expected-error: "rer:ReferenceFormulationExecutionError"}
+  RMLIOREGTC0005c: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0005g: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0005h: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0005i: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0005j: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0005m: {expected-error: "rer:ReferenceFormulationExecutionError"}
+  RMLIOREGTC0006b: {expected-error: "rer:ReferenceFormulationExecutionError"}
+  RMLIOREGTC0006c: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0006e: {expected-error: "rer:IteratorSyntaxError"}
+  RMLIOREGTC0006g: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0006i: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0006j: {expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0006m: {expected-error: "rer:ReferenceFormulationExecutionError"}

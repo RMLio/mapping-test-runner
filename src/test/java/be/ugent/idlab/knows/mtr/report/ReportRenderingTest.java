@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import be.ugent.idlab.knows.mtr.MtrException;
 import be.ugent.idlab.knows.mtr.corpus.Source;
 import be.ugent.idlab.knows.mtr.run.CaseResult;
+import be.ugent.idlab.knows.mtr.run.ErrorCheck;
 import be.ugent.idlab.knows.mtr.run.Expectation;
 import be.ugent.idlab.knows.mtr.run.Outcome;
 import be.ugent.idlab.knows.mtr.run.Report;
@@ -26,7 +27,7 @@ class ReportRenderingTest {
     static CaseResult result(String id, String corpus, Outcome outcome, Expectation.Status expected, String notes,
             Verdict verdict, String message) {
         return new CaseResult(corpus, id, "", outcome, expected, notes, verdict, false, false, 1500, message, 0,
-                "", List.of());
+                "", List.of(), null);
     }
 
     static CaseResult passed(String id) {
@@ -45,9 +46,9 @@ class ReportRenderingTest {
 
     static Report sample() {
         CaseResult adapted = new CaseResult("rml-core", "ADAPTED-1", "core", Outcome.PASSED, Expectation.Status.PASSED,
-                "", Verdict.MET, true, false, 10, "", 0, "", List.of());
+                "", Verdict.MET, true, false, 10, "", 0, "", List.of(), null);
         CaseResult deferred = new CaseResult("rml-core", "DEFERRED-1", "io", Outcome.SKIPPED, Expectation.Status.PASSED,
-                "", Verdict.MET, false, true, 0, "deferred: live endpoint", 0, "", List.of());
+                "", Verdict.MET, false, true, 0, "deferred: live endpoint", 0, "", List.of(), null);
         return report(null, List.of(
                 passed("PASS-1"), passed("PASS-2"), adapted,
                 regression("FAIL-1", Outcome.FAILED, "output differs"),
@@ -86,6 +87,21 @@ class ReportRenderingTest {
                 result("B", "rml-io", Outcome.FAILED, Expectation.Status.PASSED, "", Verdict.REGRESSION, ""))));
         assertTrue(markdown.contains("| rml-core | 1 | 1 |\n| rml-io | 0 | 1 |\n| **All** | 1 | 2 |\n"), markdown);
         assertTrue(markdown.contains("## rml-io\n"), markdown);
+    }
+
+    @Test
+    void markdownCountsTheCheckedErrorClassesAndListsTheMismatches() {
+        CaseResult matched = passed("NEG-1").withErrorCheck(new ErrorCheck("rer:InvalidOutputRDF",
+                List.of("rer:InvalidIRI"), true));
+        CaseResult mismatched = passed("NEG-2").withErrorCheck(new ErrorCheck("rer:InvalidIRI",
+                List.of("rer:SourceAccessError", "rer:TemplateSyntaxError"), false));
+        CaseResult unreadable = passed("NEG-3").withErrorCheck(new ErrorCheck("rer:InvalidIRI", List.of(), false));
+        String markdown = MarkdownReport.render(report(null, List.of(passed("A"), matched, mismatched, unreadable)));
+        assertTrue(markdown.contains("## Error classes\n\n1 of 3 checked error cases reported the expected RER error class.\n"
+                + "\n| Corpus | Case | Expected | Reported |\n|---|---|---|---|\n"
+                + "| rml-core | NEG-2 | rer:InvalidIRI | rer:SourceAccessError, rer:TemplateSyntaxError |\n"
+                + "| rml-core | NEG-3 | rer:InvalidIRI | none |\n"), markdown);
+        assertFalse(MarkdownReport.render(sample()).contains("Error classes"), "no section without a checked case");
     }
 
     @Test
@@ -166,7 +182,7 @@ class ReportRenderingTest {
                         result("F-OUT", "rml-core", Outcome.INAPPLICABLE, Expectation.Status.INAPPLICABLE, "out of scope",
                                 Verdict.MET, ""),
                         new CaseResult("rml-core", "G-DEFERRED", "core", Outcome.SKIPPED, Expectation.Status.PASSED, "",
-                                Verdict.MET, false, true, 0, "deferred: x", 0, "", List.of())));
+                                Verdict.MET, false, true, 0, "deferred: x", 0, "", List.of(), null)));
         assertEquals("""
                 testcase_id,status,notes
                 A-FAIL,failed,"awaiting, rml-core#72"
@@ -197,7 +213,7 @@ class ReportRenderingTest {
                 new Report.CorpusInfo("rml-core", null, "core"), new Report.CorpusInfo("rml-star", null, null)),
                 List.of(), List.of(passed("A"), new CaseResult("rml-star", "STAR", "star", Outcome.SKIPPED,
                         Expectation.Status.PASSED, "", Verdict.MET, false, false, 0, "requirement unavailable: x", 0,
-                        "", List.of())));
+                        "", List.of(), null)));
         assertEquals("testcase_id,status,notes\nA,passed,\n", ImplementationReport.export(report));
     }
 }

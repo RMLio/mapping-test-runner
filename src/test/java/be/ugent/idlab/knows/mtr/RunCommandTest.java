@@ -2,10 +2,12 @@ package be.ugent.idlab.knows.mtr;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import be.ugent.idlab.knows.mtr.Fixture.Run;
 import be.ugent.idlab.knows.mtr.run.CaseResult;
+import be.ugent.idlab.knows.mtr.run.ErrorCheck;
 import be.ugent.idlab.knows.mtr.run.Outcome;
 import be.ugent.idlab.knows.mtr.run.Report;
 import be.ugent.idlab.knows.mtr.run.ReportFiles;
@@ -226,6 +228,44 @@ class RunCommandTest {
         Report report = ReportFiles.read(reportFile);
         assertEquals(Outcome.TIMEOUT, result(report, "SLOW-1").outcome());
         assertEquals(Outcome.TIMEOUT, result(report, "SLOW-NEG-1").outcome(), "a timeout is not an error report");
+    }
+
+    @Test
+    void anErrorCaseChecksTheErrorClassOfTheEnginesReportAndKeepsItsOutcome() throws IOException {
+        String prefix = "@prefix rer: <https://w3id.org/dre/rer#> .\n";
+        Path kinds = new Fixture(tmp.resolve("kinds"))
+                .addCase("KIND-SUB", Map.of("mapping.ttl", "report r.ttl\nfail bad IRI",
+                        "r.ttl", prefix + "[] rer:hasError [ a rer:InvalidIRI ] ."), List.of(), true)
+                .addCase("KIND-OTHER", Map.of("mapping.ttl", "report r.ttl\nfail no source",
+                        "r.ttl", prefix + "[] rer:hasError [ a rer:SourceAccessError ] ."), List.of(), true)
+                .addCase("KIND-UNREADABLE", Map.of("mapping.ttl", "report r.ttl\nfail boom", "r.ttl", "not turtle"),
+                        List.of(), true)
+                .addCase("KIND-NO-REPORT", Map.of("mapping.ttl", "fail boom"), List.of(), true)
+                .finish();
+        Path kindsOverlay = tmp.resolve("kinds.yaml");
+        Fixture.write(kindsOverlay, """
+                name: kinds
+                cases:
+                  KIND-SUB: {expected-error: "rer:InvalidOutputRDF"}
+                  KIND-OTHER: {expected-error: "rer:InvalidIRI"}
+                  KIND-UNREADABLE: {expected-error: "rer:InvalidIRI"}
+                  KIND-NO-REPORT: {expected-error: "rer:InvalidIRI"}
+                """);
+        Path reportFile = tmp.resolve("kinds.json");
+        List<String> args = new ArrayList<>(List.of("run", "--engine", engine.toString(), "--corpus", kinds.toString(),
+                "--overlay", kindsOverlay.toString(), "--out", reportFile.toString(), "--run-dir",
+                tmp.resolve("run").toString()));
+        args.addAll(engineVariables);
+        Run run = Fixture.mtr(args.toArray(String[]::new));
+        assertEquals(0, run.status(), "a mismatched error class leaves the run green: " + run.err() + run.out());
+        Report report = ReportFiles.read(reportFile);
+        assertTrue(report.cases().stream().allMatch(c -> c.outcome() == Outcome.PASSED), report.toString());
+        assertEquals(new ErrorCheck("rer:InvalidOutputRDF", List.of("rer:InvalidIRI"), true),
+                result(report, "KIND-SUB").errorCheck());
+        assertEquals(new ErrorCheck("rer:InvalidIRI", List.of("rer:SourceAccessError"), false),
+                result(report, "KIND-OTHER").errorCheck());
+        assertEquals(new ErrorCheck("rer:InvalidIRI", List.of(), false), result(report, "KIND-UNREADABLE").errorCheck());
+        assertNull(result(report, "KIND-NO-REPORT").errorCheck(), "an engine without a report is not checked");
     }
 
     @Test

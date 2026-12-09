@@ -4,6 +4,7 @@ source: {repo: https://github.com/kg-construct/rml-core, commit: 82ab28d46803ba6
 report-module: RML-Core
 cases:
   RMLTC0027b-JSON:
+    expected-error: "rer:InvalidIRI"
     adaptation:
       error: true
       outputs: []
@@ -17,3 +18,18 @@ cases:
     adaptation:
       files: adaptations/rml-core/RMLTC0030e-JSON
       reason: "join values compare as SPARQL's = does, so the JSON number 100 never equals the string constant \"100\"; the adapted mapping's constant is the number 100"
+  RMLTC0002e-JSON: {expected-error: "rer:SourceAccessError"}
+  RMLTC0002g-JSON: {expected-error: "rer:IteratorSyntaxError"}
+  RMLTC0004b-JSON: {expected-error: "rer:IncorrectTermType"}
+  RMLTC0007h-JSON: {expected-error: "rer:IncorrectTermType"}
+  RMLTC0012c-JSON: {expected-error: "rer:OutOfSpec"}
+  RMLTC0012d-JSON: {expected-error: "rer:OutOfSpec"}
+  RMLTC0015b-JSON: {expected-error: "rer:NotWellFormedLanguageTagError"}
+  RMLTC0019b-JSON: {expected-error: "rer:InvalidIRI"}
+  RMLTC0023a-JSON: {expected-error: "rer:TemplateSyntaxError"}
+  RMLTC0023b-JSON: {expected-error: "rer:RDFMappingSyntaxError"}
+  RMLTC0023c-JSON: {expected-error: "rer:RDFMappingSyntaxError"}
+  RMLTC0023d-JSON: {expected-error: "rer:TemplateSyntaxError"}
+  RMLTC0023e-JSON: {expected-error: "rer:RDFMappingSyntaxError"}
+  RMLTC0024a-JSON: {expected-error: "rer:IncorrectTermType"}
+  RMLTC0025b-JSON: {expected-error: "rer:TypeConversionError"}

@@ -63,12 +63,16 @@ public record Corpus(String name, Path dir, Source source, String reportModule, 
         if (overlay != null) {
             requires.addAll(overlay.requires());
         }
+        String expectedError = overlay == null ? null : overlay.expectedError();
+        if (expectedError != null && !error) {
+            throw new MtrException("case " + row.id() + ": 'expected-error' on a case that expects no error");
+        }
         return new Case(row.id(), row.title(), row.description(),
                 row.specification() == null ? "" : row.specification(),
                 row.baseIri() != null ? row.baseIri() : defaultBaseIri, row.mapping(), row.inputs(), outputs,
                 row.outputs().stream().map(ExpectedOutput::file).toList(), error, List.copyOf(requires),
                 overlay == null ? null : overlay.deferred(), adaptation, overlay == null ? null : overlay.stream(),
-                caseDir);
+                expectedError, caseDir);
     }
 
     /** Derives the requirements from the mapping, as the adaptation leaves it; a missing mapping needs nothing. */

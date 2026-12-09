@@ -120,7 +120,7 @@ public final class CaseRunner {
                 || "application/n-triples".equals(defaultOutput.mediaType()));
         Path outputFile = out.resolve(ntriples ? "default.nt" : "default.nq");
         RunRequest request = new RunRequest(work, work.resolve(c.mapping()), c.baseIri(), outputFile,
-                ntriples ? "ntriples" : "nquads", timeout, variant, caseRun);
+                ntriples ? "ntriples" : "nquads", timeout, variant, caseRun, caseRun.resolve("report.ttl"));
 
         RunResult result;
         long durationMs;
@@ -139,7 +139,8 @@ public final class CaseRunner {
         CaseResult judged = switch (result.kind()) {
             case TIMEOUT -> CaseResult.of(corpus, c, expectation, Outcome.TIMEOUT).withMessage(result.message());
             case FAILED -> c.errorExpected()
-                    ? CaseResult.of(corpus, c, expectation, Outcome.PASSED).withMessage(result.message())
+                    ? checkError(CaseResult.of(corpus, c, expectation, Outcome.PASSED).withMessage(result.message()),
+                            c, request.reportFile())
                     : CaseResult.of(corpus, c, expectation, Outcome.ERROR).withMessage(result.message());
             case COMPLETED -> c.errorExpected()
                     ? CaseResult.of(corpus, c, expectation, Outcome.NO_ERROR)
@@ -151,6 +152,12 @@ public final class CaseRunner {
             extra = Stream.concat(extra.stream().limit(MAX_EXTRA_FILES), Stream.of("...")).toList();
         }
         return judged.withDetails(durationMs, judged.message(), judged.duplicates(), judged.diff(), extra);
+    }
+
+    /** Adds the error check to a passed error case whose engine wrote an RER report. */
+    private static CaseResult checkError(CaseResult passed, Case c, Path report) {
+        return c.expectedError() == null || !Files.isRegularFile(report) ? passed
+                : passed.withErrorCheck(ErrorCheck.of(c.expectedError(), report));
     }
 
     private CaseResult judgeOutput(String corpus, Case c, Expectation expectation, Path work, Path outputFile,

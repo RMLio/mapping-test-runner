@@ -31,7 +31,7 @@ class CommandLineTest {
     private static CaseResult result(String id, Outcome outcome) {
         Verdict verdict = outcome == Outcome.PASSED ? Verdict.MET : Verdict.REGRESSION;
         return new CaseResult("rml-core", id, "core", outcome, Expectation.Status.PASSED, "", verdict, false, false, 5,
-                "", 0, "", List.of());
+                "", 0, "", List.of(), null);
     }
 
     private Path report(String name, CaseResult... cases) {

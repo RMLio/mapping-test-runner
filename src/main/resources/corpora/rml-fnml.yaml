@@ -2,3 +2,9 @@
 name: rml-fnml
 source: {repo: https://github.com/kg-construct/rml-fnml, commit: f573f7985cdda8d12db1df2bb5ff2a0209f6e43e, path: test-cases}
 report-module: RML-FNML
+cases:
+  RMLFNMLTC0101-CSV: {expected-error: "rer:ReferenceFormulationExecutionError"}
+  RMLFNMLTC0102-CSV: {expected-error: "rer:UnknownFunction"}
+  RMLFNMLTC0103-CSV: {expected-error: "rer:InvalidParameter"}
+  RMLFNMLTC0104-CSV: {expected-error: "rer:OutOfSpec"}
+  RMLFNMLTC0201: {expected-error: "rer:OutOfSpec"}

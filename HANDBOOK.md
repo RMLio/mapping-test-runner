@@ -84,13 +84,13 @@ All source is under `be.ugent.idlab.knows.mtr`. A run flows from `corpus` throug
 
 | Package | Role |
 | --- | --- |
-| (root) | `Main` (the picocli root command `mtr`, exit status 2 for `MtrException`), `MtrException` (a usage or infrastructure error), `Version` (the build version, filtered into `mtr.properties`), `YamlConfig` (reads YAML and rejects unknown keys and duplicate keys), `CsvFiles` (opens the CSV files of `metadata.csv` and the expectations file). |
+| (root) | `Main` (the picocli root command `mtr`, exit status 2 for `MtrException`), `MtrException` (a usage or infrastructure error), `Version` (the build version, filtered into `mtr.properties`), `YamlConfig` (reads YAML and rejects unknown keys and duplicate keys), `CsvFiles` (opens the CSV files of `metadata.csv` and the expectations file), `Rer` (the error classes of the RER vocabulary and the errors of a report). |
 | `cli` | One class per subcommand: `FetchCommand`, `RunCommand`, `ReportCommand`, `DiffCommand`, `CompareCommand`, `CompareOutputCommand`, `ExportCommand`. They parse options and call the other packages. |
 | `corpus` | The case model: `Case` (a record built from a `metadata.csv` row and the overlay), `ExpectedOutput`, `CaseInput`, `Adaptation`, `StreamFeed` (the messages of a stream case), `Source`. `MetadataReader` and `OverlayReader` read the files; `Requirements` derives the services a mapping needs; `Corpus` loads a folder, selects cases by glob and checks that case folders and mappings exist; `Corpora` knows the built-in corpora, the cache, and fetches them. |
 | `service` | `Service` (one service, reserved per case as a `Session` with placeholders and a feed), `ReservedService` (a service that serves one case at a time, its resource started at the first case), `Database` (MySQL, PostgreSQL or SQL Server in Docker through Testcontainers), `Kafka` (a broker in Docker), `WebSocket` (a server in the runner's JVM), `Services` (the services of a run by name, the internet among them). |
 | `engine` | `EngineAdapter` (`name()`, `version()`, `run(RunRequest)` for a static case, `start(RunRequest)` for a stream case), `StreamRun` (a running engine: `ended()`, `stop()`), `RunRequest`, `RunResult` (`COMPLETED`, `FAILED`, `TIMEOUT`) and `CommandAdapter`, the only implementation: it runs a command template. |
 | `compare` | `RdfFiles` (reads files and archives into a Jena dataset), `RdfFormats` (media types and extensions to syntaxes), `DatasetComparator` and `Comparison`. |
-| `run` | `CaseRunner` (runs and judges one case, with its services reserved), `Runner` (several cases in parallel), `Outcome`, `Verdict`, `Expectation`, `Expectations`, `CaseResult`, `Report` and `ReportFiles` (`report.json`). |
+| `run` | `CaseRunner` (runs and judges one case, with its services reserved), `Runner` (several cases in parallel), `Outcome`, `Verdict`, `Expectation`, `Expectations`, `CaseResult`, `ErrorCheck`, `Report` and `ReportFiles` (`report.json`). |
 | `report` | `MarkdownReport`, `JUnitReport`, `ReportDiff` (also behind `compare`), `ImplementationReport`. |
 
 Design choices:
@@ -313,6 +313,15 @@ An error case passes when the engine reports a failure, whatever it wrote and wh
 specifications define no error kinds. The report keeps the failure message, so a reviewer can tell a mapping error from a
 crash.
 
+The overlays give every error case its expected error class of [RER](https://w3id.org/dre/rer) (`expected-error`), the
+class a correct engine reports. `Rer` reads the vocabulary from its copy in the jar
+(`src/main/resources/vocabularies/rer.ttl`, CC-BY 4.0), and an overlay that names no class below `rer:Error`, or names
+one for a case that expects no error, is rejected. When an error case passes and the engine wrote a report at
+`{report_file}`, `ErrorCheck` records the RER classes of the nodes the report links with `rer:hasError`, and whether
+one of them is the expected class or a subclass of it. A reported superclass is a mismatch, since it names less than the case
+expects, and an unreadable report counts as one without errors. The check is informative, so an engine without RER is
+judged as before: the outcome and the verdict ignore it.
+
 `expected-results.csv` (`testcase_id,status,notes`) lists known failures; an unlisted case is expected to pass. Only
 `failed` and `inapplicable` are valid statuses, ids must be unique, and a listed id that is no case of the corpus gives a
 warning (a stale entry).
@@ -336,9 +345,9 @@ changed the case.
 
 `report.json` holds the runner version, the engine (name, version, variant), the corpora (name, source with the pinned
 commit, report module), the `--case` patterns of a partial run, and per case: outcome, expected status, notes, verdict,
-adapted, deferred, engine duration, message, duplicate count, diff and extra files.
+adapted, deferred, engine duration, message, duplicate count, diff, extra files and the error check.
 
-- **`report --md`** (`MarkdownReport`): passed out of total per corpus, then the cases that did not pass with their notes (the expectation notes, the reason of a skip, `adapted`, `regression`), then the unexpected passes and the adapted cases. It is the text of a coverage document.
+- **`report --md`** (`MarkdownReport`): passed out of total per corpus, then the cases that did not pass with their notes (the expectation notes, the reason of a skip, `adapted`, `regression`), then the checked error classes (how many match, and the mismatches), then the unexpected passes and the adapted cases. It is the text of a coverage document.
 - **`report --junit`** (`JUnitReport`): one test suite per corpus. A passing case is a plain test case. A failure that its expectation lists is reported as skipped with the note, so the counts of GitLab match reality. A regression is a failure (an `error` outcome is an error), an unexpected pass is a failure, skips and inapplicable cases are skipped. Invalid XML characters in messages are dropped.
 - **`diff a b --md`** (`ReportDiff`): the cases whose outcome changed, matched by corpus and id, with the cases only one report has. It is the coverage diff for a merge request description.
 - **`compare a b`**: the same comparison, as an exit status: 0 when every case has the same outcome in both reports (two variants of an engine, for an optimizer rule switched on and off), 1 otherwise.

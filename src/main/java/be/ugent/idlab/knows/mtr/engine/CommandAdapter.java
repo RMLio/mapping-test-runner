@@ -31,19 +31,20 @@ import java.util.stream.Stream;
  * name: my-engine
  * version: "1.0"                  # a literal (named values allowed), or {command: [my-engine, --version]}: its first output line
  * vars: {jar: null}               # named values, overridable with --set; null requires a value
- * command: [java, -jar, "{jar}", -m, "{mapping_file}", -o, "{output_file}", "{variant}"]
+ * command: [java, -jar, "{jar}", -m, "{mapping_file}", -o, "{output_file}", -r, "{report_file}", "{variant}"]
  * variants: {fast: [--fast]}      # inserted at "{variant}"
  * </pre>
  *
- * The command is a list of arguments, run without a shell, in the working directory of the case. The placeholders
- * are {@code {mapping_file}}, {@code {output_file}}, {@code {serialization}} and {@code {base_iri}}, plus the
- * named values. Exit status 0 is a completed run, any other status a failure; a run that exceeds the timeout is
- * killed.
+ * The command is a list of arguments, run without a shell, in the working directory of the case.
+ * The placeholders are {@code {mapping_file}}, {@code {output_file}}, {@code {report_file}} (where the engine may
+ * write an RER report, as Turtle), {@code {serialization}} and {@code {base_iri}}, plus the named values.
+ * Exit status 0 is a completed run, any other status a failure; a run that exceeds the timeout is killed.
  */
 public final class CommandAdapter implements EngineAdapter {
     private static final Set<String> ROOT_KEYS = Set.of("name", "version", "vars", "command", "variants");
     private static final Set<String> VERSION_KEYS = Set.of("command");
-    private static final Set<String> BUILT_INS = Set.of("mapping_file", "output_file", "serialization", "base_iri");
+    private static final Set<String> BUILT_INS = Set.of("mapping_file", "output_file", "report_file", "serialization",
+            "base_iri");
     private static final String VARIANT = "{variant}";
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_]*)}");
     private static final Duration VERSION_TIMEOUT = Duration.ofSeconds(30);
@@ -274,6 +275,7 @@ public final class CommandAdapter implements EngineAdapter {
         Map<String, String> builtIns = Map.of(
                 "mapping_file", request.mapping().toAbsolutePath().toString(),
                 "output_file", request.outputFile().toAbsolutePath().toString(),
+                "report_file", request.reportFile().toAbsolutePath().toString(),
                 "serialization", request.serialization(),
                 "base_iri", request.baseIri());
         List<String> template = new ArrayList<>();

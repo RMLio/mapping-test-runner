@@ -2,3 +2,6 @@
 name: rml-star
 source: {repo: https://github.com/kg-construct/rml-star, commit: 711f72efe10f7a38b6d058a837dafe3455ad93d3, path: test-cases}
 report-module: null
+cases:
+  RMLSTARTC009: {expected-error: "rer:OutOfSpec"}
+  RMLSTARTC010: {expected-error: "rer:OutOfSpec"}

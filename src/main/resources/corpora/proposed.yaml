@@ -4,3 +4,8 @@ report-module: null
 cases:
   # for rml-io-registry, which has a Kafka case (RMLIOREGTC0009a) and no WebSocket case
   RMLIOREGTC0013a: {stream: {messages: [student1.json, student2.json]}}
+  RMLTC0008d-JSON: {expected-error: "rer:OutOfSpec"}
+  RMLTTC0004h: {expected-error: "rer:OutOfSpec"}
+  RMLTC-CC-0013-GM: {expected-error: "rer:IncorrectTermType"}
+  RMLLVTC0006i: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0006j: {expected-error: "rer:OutOfSpec"}

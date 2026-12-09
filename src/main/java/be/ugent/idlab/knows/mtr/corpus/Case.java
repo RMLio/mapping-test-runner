@@ -24,12 +24,13 @@ import java.util.Set;
  * @param deferred        the reason the case is skipped in every run, or null
  * @param adaptation      the adaptation of the case, or null
  * @param stream          the feed of a stream case, or null
+ * @param expectedError   the IRI of the RER error class a correct engine reports, or null
  * @param dir             the case folder
  */
 public record Case(String id, String title, String description, String specification, String baseIri, String mapping,
         List<CaseInput> inputs, List<ExpectedOutput> expectedOutputs, List<String> upstreamOutputs,
         boolean errorExpected, List<String> requires, String deferred, Adaptation adaptation, StreamFeed stream,
-        Path dir) {
+        String expectedError, Path dir) {
 
     /** Keeps immutable copies of the lists. */
     public Case {

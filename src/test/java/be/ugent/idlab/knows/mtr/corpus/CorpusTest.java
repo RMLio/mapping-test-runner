@@ -133,7 +133,8 @@ class CorpusTest {
     void readsTheOverlay() throws IOException {
         Path dir = metadata(Fixture.row("A", "io", "mapping.ttl", List.of("output.nq"), false),
                 Fixture.row("B", "io", "mapping.ttl", List.of("output.nq"), false),
-                Fixture.row("C", "io", "mapping.ttl", List.of("output.nq"), false));
+                Fixture.row("C", "io", "mapping.ttl", List.of("output.nq"), false),
+                Fixture.row("D", "io", "mapping.ttl", List.of(), true));
         Path overlay = overlay("""
                 name: rml-io-registry
                 source: {repo: "https://github.com/kg-construct/rml-io-registry", commit: 3fc5e764, path: test-cases}
@@ -143,6 +144,7 @@ class CorpusTest {
                   A: {requires: [mysql, internet]}
                   B: {requires: [kafka], stream: {topic: topic, messages: student.json}}
                   C: {deferred: "live DBpedia endpoint (L6)"}
+                  D: {expected-error: "rer:InvalidIRI"}
                 """);
         Corpus corpus = Corpus.load(dir, overlay);
         assertEquals("rml-io-registry", corpus.name());
@@ -152,6 +154,7 @@ class CorpusTest {
         assertEquals(List.of("internet", "mysql"), corpus.cases().get(0).requires(), "sorted by name");
         assertEquals(new StreamFeed("topic", List.of("student.json")), corpus.cases().get(1).stream());
         assertEquals("live DBpedia endpoint (L6)", corpus.cases().get(2).deferred());
+        assertEquals("https://w3id.org/dre/rer#InvalidIRI", corpus.cases().get(3).expectedError());
     }
 
     @Test
@@ -175,6 +178,10 @@ class CorpusTest {
                 "name: n\ncases:\n  A: {stream: {topics: t}}\n",
                 "name: n\ncases:\n  A: {stream: {topic: t}}\n",
                 "name: n\ncases:\n  A: {deferred: \"\"}\n",
+                "name: n\ncases:\n  A: {expected-error: \"rer:InvalidIRI\"}\n",
+                "name: n\ncases:\n  A: {adaptation: {error: true, reason: r}, expected-error: \"rer:NoSuchError\"}\n",
+                "name: n\ncases:\n  A: {adaptation: {error: true, reason: r}, expected-error: \"rer:Warning\"}\n",
+                "name: n\ncases:\n  A: {adaptation: {error: true, reason: r}, expected-error: \"rer:Error\"}\n",
                 "name: n\nsource: {repo: r}\n",
                 "name: n\ndefaults: {baseiri: x}\n",
                 "cases: {}\n",

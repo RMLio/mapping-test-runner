@@ -28,7 +28,8 @@ class CommandAdapterTest {
 
     private RunRequest request(String variant, Duration timeout) {
         return new RunRequest(tmp.resolve("work"), tmp.resolve("work/mapping.ttl"), "http://example.com/",
-                tmp.resolve("out/default.nq"), "nquads", timeout, variant, tmp.resolve("logs"));
+                tmp.resolve("out/default.nq"), "nquads", timeout, variant, tmp.resolve("logs"),
+                tmp.resolve("logs/report.ttl"));
     }
 
     @Test
@@ -38,7 +39,7 @@ class CommandAdapterTest {
                 version: "2.0"
                 vars: {jar: demo.jar, memory: 1g}
                 command: [java, "-Xmx{memory}", -jar, "{jar}", -m, "{mapping_file}", -b, "{base_iri}", -s, "{serialization}",
-                          -o, "{output_file}", "{variant}", --done]
+                          -o, "{output_file}", -r, "{report_file}", "{variant}", --done]
                 variants:
                   fast: [--optimizer, R5=off]
                   slow: []
@@ -48,7 +49,7 @@ class CommandAdapterTest {
         List<String> plain = adapter.commandLine(request(null, Duration.ofSeconds(1)));
         assertEquals(List.of("java", "-Xmx1g", "-jar", "other.jar", "-m", tmp.resolve("work/mapping.ttl").toString(),
                 "-b", "http://example.com/", "-s", "nquads", "-o", tmp.resolve("out/default.nq").toString(),
-                "--done"), plain);
+                "-r", tmp.resolve("logs/report.ttl").toString(), "--done"), plain);
         List<String> fast = adapter.commandLine(request("fast", Duration.ofSeconds(1)));
         assertEquals(List.of("--optimizer", "R5=off", "--done"), fast.subList(fast.size() - 3, fast.size()));
         assertEquals(plain, adapter.commandLine(request("slow", Duration.ofSeconds(1))));
@@ -146,7 +147,7 @@ class CommandAdapterTest {
         Fixture.write(work.resolve("mapping.ttl"), script);
         Fixture.write(work.resolve("data.nq"), "<http://a> <http://p> <http://o> .\n");
         return new RunRequest(work, work.resolve("mapping.ttl"), "http://example.com/", tmp.resolve("out/default.nq"),
-                "nquads", timeout, variant, tmp.resolve("logs"));
+                "nquads", timeout, variant, tmp.resolve("logs"), tmp.resolve("logs/report.ttl"));
     }
 
     @Test

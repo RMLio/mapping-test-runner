@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CountDownLatch;
 
@@ -25,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
  * <li>{@code inprogress}: leaves an unfinished part file next to the default output;</li>
  * <li>{@code absent <path>}: fails when the path exists in the working directory;</li>
  * <li>{@code fail <message>}: writes the message to stderr and exits with status 1;</li>
+ * <li>{@code report <file>}: copies a file to the RER report path ({@code -r});</li>
  * <li>{@code marker <name>}: writes a file that holds no RDF (such as {@code _SUCCESS}) into the default output folder;</li>
  * <li>{@code pid <file>}: writes the process id to a file;</li>
  * <li>{@code print <text>} and {@code warn <text>}: write a line to stdout or stderr;</li>
@@ -43,10 +45,12 @@ public final class FakeEngine {
     public static void main(String[] args) throws IOException, InterruptedException {
         Path mapping = null;
         Path output = null;
+        Path report = null;
         for (int i = 0; i < args.length; i++) {
             switch (args[i]) {
                 case "-m" -> mapping = Path.of(args[++i]);
                 case "-o" -> output = Path.of(args[++i]);
+                case "-r" -> report = Path.of(args[++i]);
                 case "--fail-all" -> {
                     System.err.println("variant makes every case fail");
                     System.exit(3);
@@ -96,6 +100,8 @@ public final class FakeEngine {
                     System.err.println(String.join(" ", List.of(words).subList(1, words.length)));
                     System.exit(1);
                 }
+                case "report" -> Files.copy(Path.of(words[1]), Objects.requireNonNull(report, "report needs -r"),
+                        StandardCopyOption.REPLACE_EXISTING);
                 case "marker" -> {
                     Path marker = output.resolve("bucket").resolve(words[1]);
                     Files.createDirectories(marker.getParent());

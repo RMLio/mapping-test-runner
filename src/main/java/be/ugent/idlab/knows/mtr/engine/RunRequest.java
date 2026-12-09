@@ -14,7 +14,8 @@ import java.time.Duration;
  * @param timeout       the time the engine gets
  * @param variant       the selected variant of the engine's options, or null
  * @param logDir        a folder for the engine's console output
+ * @param reportFile    where the engine may write its RER report
  */
 public record RunRequest(Path workDir, Path mapping, String baseIri, Path outputFile, String serialization,
-        Duration timeout, String variant, Path logDir) {
+        Duration timeout, String variant, Path logDir, Path reportFile) {
 }
