@@ -151,10 +151,12 @@ Choices per corpus (the overlays say what upstream lacks; everything else is der
 - `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed: `student.json` as one message on `topic`; the runner has no MQTT broker, so `0010a` is skipped. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output. `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL; its adaptation replaces the seed.
 - `rml-io-registry` `RMLIOREGTC0001b`, `0002b` and `0003b` expect an error for a reference to a CSV column, JSON key or XML path that the record lacks, which the reference formulation texts of io-registry make NULL (2025-10; the error flags date from 2025-02). Each mapping's only object map reads that reference, so their adaptations make them positive cases with an empty output.
 - `rml-core` `RMLTC0027b-JSON` expects IRIs with a space from an `rml:UnsafeIRI` template. `rml:UnsafeIRI` only skips the percent-encoding, and the term generation rules raise a data error for an invalid IRI as they do for `rml:IRI` (since rml-core `c0be2aa`, 2026-01; the case's output dates from 2025-10), so its adaptation makes it an error case.
-- A literal keeps the lexical form its source gives, also under a datatype override, and nothing is canonicalized
-  (an SQL double `20.0` stays `20.0`, as the rml-io-registry cases expect).
-  `rml-io` `RMLTTC0002q` expects `"3.3E1"^^xsd:double` for the JSON `33` under a datatype map (since rml-io `7f59212`),
-  so its adaptation keeps the source's form `"33"`.
+- Expected outputs take canonical lexical forms (XML Schema 1.1), which RML-Core says an engine SHOULD give and the SQL section of rml-io-registry refers to.
+  `rml-io-registry` `RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t` and `0006w` expect SQL doubles in non-canonical forms, such as `20.0` and `1.65`,
+  since rml-io-registry#37 moved them away from the canonical form;
+  their adaptations give the canonical forms, such as `2.0E1` and `1.65E0`.
+  A single-precision column (MySQL's `FLOAT`, PostgreSQL's and SQL Server's `REAL`) takes the canonical form of the decimal text its driver gives, such as `1.65E0` for MySQL's `Height`.
+  An engine that keeps one non-canonical form per value fails these eight cases.
 - Join values compare as SPARQL's `=` does, by their natural datatypes.
   `rml-core` `RMLTC0030c-JSON` and `RMLTC0030e-JSON` join the JSON number 100 to the string constant `"100"`, which are not equal,
   so their adaptations make the constant the number `100`; the expected outputs stay.
