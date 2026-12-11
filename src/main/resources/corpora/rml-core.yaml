@@ -1,23 +1,20 @@
 # rml-core at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-core
-source: {repo: https://github.com/kg-construct/rml-core, commit: 82ab28d46803ba66a83c133f1db371a60116f84d, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-core, commit: c36a9afd65681d25a2c3d97ea5d9e01a748def99, path: test-cases}
 report-module: RML-Core
 cases:
   RMLTC0027b-JSON:
     expected-error: "rer:InvalidIRI"
-    adaptation:
-      error: true
-      outputs: []
-      reason: "rml:UnsafeIRI only skips percent-encoding; a template value with a space gives no valid IRI, which the term generation rules make a data error, as for rml:IRI"
-      issue: https://github.com/kg-construct/rml-core/pull/276
   RMLTC0030c-JSON:
     adaptation:
       files: adaptations/rml-core/RMLTC0030c-JSON
       reason: "join values compare as SPARQL's = does, so the JSON number 100 never equals the string constant \"100\"; the adapted mapping's constant is the number 100"
+      issue: https://github.com/kg-construct/rml-core/pull/294
   RMLTC0030e-JSON:
     adaptation:
       files: adaptations/rml-core/RMLTC0030e-JSON
       reason: "join values compare as SPARQL's = does, so the JSON number 100 never equals the string constant \"100\"; the adapted mapping's constant is the number 100"
+      issue: https://github.com/kg-construct/rml-core/pull/294
   RMLTC0002e-JSON: {expected-error: "rer:SourceAccessError"}
   RMLTC0002g-JSON: {expected-error: "rer:IteratorSyntaxError"}
   RMLTC0004b-JSON: {expected-error: "rer:IncorrectTermType"}

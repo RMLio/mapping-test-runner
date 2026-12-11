@@ -136,10 +136,10 @@ class CommandLineTest {
     @Test
     void fetchKeepsACachedCorpusAndRejectsAnUnknownOne() throws IOException {
         Path cache = tmp.resolve("cache");
-        Files.createDirectories(cache.resolve("rml-core@82ab28d46803ba66a83c133f1db371a60116f84d"));
+        Files.createDirectories(cache.resolve("rml-core@c36a9afd65681d25a2c3d97ea5d9e01a748def99"));
         Run cached = Fixture.mtr("fetch", "--cache", cache.toString(), "rml-core");
         assertEquals(0, cached.status(), cached.err());
-        assertTrue(cached.out().startsWith("rml-core 82ab28d46803ba66a83c133f1db371a60116f84d cached: "), cached.out());
+        assertTrue(cached.out().startsWith("rml-core c36a9afd65681d25a2c3d97ea5d9e01a748def99 cached: "), cached.out());
         Run unknown = Fixture.mtr("fetch", "--cache", cache.toString(), "rml-core", "rml-nothing");
         assertEquals(2, unknown.status());
         assertTrue(unknown.err().contains("unknown corpus 'rml-nothing'"), unknown.err());

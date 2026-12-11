@@ -1,6 +1,6 @@
 # rml-io-registry at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-io-registry
-source: {repo: https://github.com/kg-construct/rml-io-registry, commit: 2a9bddfa6af72e518e1eaeb3b316c7a70c77d9de, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-io-registry, commit: 0d4be587ffb21676376f59951ec40a954d914b98, path: test-cases}
 report-module: null
 cases:
   RMLIOREGTC0009a: {stream: {topic: topic, messages: student.json}}
@@ -12,18 +12,21 @@ cases:
       outputs: [output.nq]
       files: adaptations/rml-io-registry/RMLIOREGTC0001b
       reason: "the CSV column that the reference names is NULL in the io-registry text, so the only object map gives no triple; the error flag predates that text"
+      issue: https://github.com/kg-construct/rml-io-registry/pull/77
   RMLIOREGTC0002b:
     adaptation:
       error: false
       outputs: [output.nq]
       files: adaptations/rml-io-registry/RMLIOREGTC0002b
       reason: "the JSON key that the reference names is NULL in the io-registry text, so the only object map gives no triple; the error flag predates that text"
+      issue: https://github.com/kg-construct/rml-io-registry/pull/77
   RMLIOREGTC0003b:
     adaptation:
       error: false
       outputs: [output.nq]
       files: adaptations/rml-io-registry/RMLIOREGTC0003b
       reason: "the XML path that the reference names is NULL in the io-registry text, so the only object map gives no triple; the error flag predates that text"
+      issue: https://github.com/kg-construct/rml-io-registry/pull/77
   RMLIOREGTC0005d:
     adaptation:
       error: false
@@ -44,47 +47,52 @@ cases:
       files: adaptations/rml-io-registry/RMLIOREGTC0005e
       reason: "resource.sql is MySQL's (USE test, test.Person), which PostgreSQL rejects before the engine runs; the adapted seed is its PostgreSQL form"
       issue: https://github.com/kg-construct/rml-io-registry/pull/70
-  RMLIOREGTC0006h: {deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise (asked in rml-io-registry#71)", expected-error: "rer:LogicalSourceError"}
+  RMLIOREGTC0006h: {deferred: "expects an error that SQL Server's default, case-insensitive collation does not raise (asked in rml-io-registry#71; https://github.com/kg-construct/rml-io-registry/pull/80)", expected-error: "rer:LogicalSourceError"}
   RMLIOREGTC0004o:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0004o
       reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0004t:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0004t
       reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0004w:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0004w
       reason: "an SQL double has the canonical xsd:double form of the value the driver gives (1.65E0 for 1.65, 8.025E1 for 80.25), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to non-canonical forms"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0005o:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0005o
       reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0005t:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0005t
       reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0005w:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0005w
       reason: "an SQL double has the canonical xsd:double form of the value the driver gives (1.65E0 for 1.65, 8.025E1 for 80.25), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to non-canonical forms"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0006t:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0006t
       reason: "an SQL double has the canonical xsd:double form (2.0E1), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to a non-canonical form"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0006w:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0006w
       reason: "an SQL double has the canonical xsd:double form of the value the driver gives (1.65E0 for 1.65, 8.025E1 for 80.25), which the SQL section says SHOULD be chosen; rml-io-registry#37 changed the case to non-canonical forms"
-  RMLIOREGTC0012i:
-    adaptation:
-      files: adaptations/rml-io-registry/RMLIOREGTC0012i
-      reason: "the mapping reads ID and Name into http://example.com/{ID}/{Name} with a class and ex:id, where the data has the columns 'id', 'name' and 'age' and the output has http://example.org/{id} with foaf:name and foaf:age; the adapted mapping gives that output"
+      issue: https://github.com/kg-construct/rml-io/issues/186
   RMLIOREGTC0008a:
     adaptation:
       files: adaptations/rml-io-registry/RMLIOREGTC0008a
       reason: "the output has the JSON integers as plain literals, where the natural mapping gives xsd:integer, as RMLIOREGTC0007a's output does for the same data"
+      issue: https://github.com/kg-construct/rml-io-registry/pull/78
   RMLIOREGTC0002c: {expected-error: "rer:ReferenceFormulationSyntaxError"}
   RMLIOREGTC0003c: {expected-error: "rer:IteratorSyntaxError"}
   RMLIOREGTC0004b: {expected-error: "rer:ReferenceFormulationExecutionError"}

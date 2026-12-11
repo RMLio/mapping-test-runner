@@ -146,11 +146,9 @@ row gives the `specification` of its suite. It holds:
 
 Choices per corpus (the overlays say what upstream lacks; everything else is derived):
 
-- `rml-io` `RMLSTC0006a` names `$CONNECTIONDSN`, `$USERNAME` and `$PASSWORD` but no database and no `resource.sql`. Its adaptation adds a `resource.sql` that loads its `Friends.csv` into MySQL (`id` and `age` as `INTEGER`, so `age` maps to `xsd:integer` as the expected output says), and the overlay requires `mysql`. The engine infers the driver from the DSN.
 - `rml-cc` resolves its relative templates against `http://example.com/base/` (rmlmapper's default) in its expected outputs, and names no base IRI in `metadata.csv`, so its overlay sets `defaults: {base-iri: …}`.
 - `rml-io-registry` `RMLIOREGTC0011a` queries the live DBpedia endpoint, whose answers change, so it is deferred. `RMLIOREGTC0009a` (Kafka) and `RMLIOREGTC0010a` (MQTT) name their feed: `student.json` as one message on `topic`; the runner has no MQTT broker, so `0010a` is skipped. `RMLIOREGTC0005d` and `RMLIOREGTC0006d` have the mapping and data of MySQL's NULL case `RMLIOREGTC0004c`, but are flagged as error cases without an output (their titles are swapped with those of `0005c` and `0006c`, which read an invalid table); their adaptations make them positive cases with `0004c`'s output. `RMLIOREGTC0005e` ships MySQL's seed for PostgreSQL; its adaptation replaces the seed.
 - `rml-io-registry` `RMLIOREGTC0001b`, `0002b` and `0003b` expect an error for a reference to a CSV column, JSON key or XML path that the record lacks, which the reference formulation texts of io-registry make NULL (2025-10; the error flags date from 2025-02). Each mapping's only object map reads that reference, so their adaptations make them positive cases with an empty output.
-- `rml-core` `RMLTC0027b-JSON` expects IRIs with a space from an `rml:UnsafeIRI` template. `rml:UnsafeIRI` only skips the percent-encoding, and the term generation rules raise a data error for an invalid IRI as they do for `rml:IRI` (since rml-core `c0be2aa`, 2026-01; the case's output dates from 2025-10), so its adaptation makes it an error case.
 - Expected outputs take canonical lexical forms (XML Schema 1.1), which RML-Core says an engine SHOULD give and the SQL section of rml-io-registry refers to.
   `rml-io-registry` `RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t` and `0006w` expect SQL doubles in non-canonical forms, such as `20.0` and `1.65`,
   since rml-io-registry#37 moved them away from the canonical form;
@@ -160,8 +158,6 @@ Choices per corpus (the overlays say what upstream lacks; everything else is der
 - Join values compare as SPARQL's `=` does, by their natural datatypes.
   `rml-core` `RMLTC0030c-JSON` and `RMLTC0030e-JSON` join the JSON number 100 to the string constant `"100"`, which are not equal,
   so their adaptations make the constant the number `100`; the expected outputs stay.
-- `rml-io-registry` `RMLIOREGTC0012i` reads the columns `ID` and `Name` into `http://example.com/{ID}/{Name}`, with a class and `ex:id`, while its data has the columns `'id'`, `'name'` and `'age'` and its output has `http://example.org/{id}` with `foaf:name` and `foaf:age`;
-  its adaptation gives the mapping that output, keeping the quote character it tests.
 - `rml-io-registry` `RMLIOREGTC0008a` expects the JSON integers of `Friends.json` as plain literals, where the natural mapping gives `xsd:integer`, as `RMLIOREGTC0007a`'s output does for the same data;
   its adaptation types them.
 - `rml-io-registry` `RMLIOREGTC0006h` is deferred, because no engine can pass it: it expects an error that SQL Server's case-insensitive default collation does not raise.

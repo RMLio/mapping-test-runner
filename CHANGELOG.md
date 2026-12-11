@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - rml-io-registry's eight SQL double cases (`RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t`, `0006w`) are adapted to the canonical `xsd:double` forms that RML-Core says an engine SHOULD give, such as `2.0E1` and `1.65E0`.
 - `RMLTC0030c-JSON`'s and `RMLTC0030e-JSON`'s join constants are adapted to the number `100`, since join values compare as SPARQL's `=` does and the JSON number 100 never equals the string `"100"`.
+- rml-core is pinned at upstream `main` of 2026-12 (new cases `RMLTC0027c-JSON`, `0027d-JSON`, `0032a`-`0032d`, `0033a-JSON`), rml-io and rml-io-registry at their `main` as well; the adaptations of `RMLTC0027b-JSON`, `RMLSTC0006a` and `RMLIOREGTC0012i` are removed, since upstream fixed them.
+- The adaptations that remain name their open upstream pull request or issue (rml-core#294, rml-io-registry#77, #78 and #80, rml-io#186).
+- The `proposed` corpus follows the ids of the upstream pull requests: `RMLTC0034a-JSON` to `0034d-JSON`, `RMLTC0033b-JSON` and `0033c-JSON` (before `RMLTC0032a-JSON` to `0032f-JSON`), and no longer holds the triples map without logical source, which upstream `RMLTC0032a` covers.
 - rml-cc's cases run with the base IRI `http://example.com/base/`, which their expected outputs resolve the relative templates against.
-- `RMLIOREGTC0012i`'s mapping is adapted to its data and expected output.
 - `RMLIOREGTC0008a`'s output types its JSON integers as `xsd:integer`, as `RMLIOREGTC0007a`'s does for the same data.
 - Maven Central deployments are named after the artifact and its version, such as `mapping-test-runner 0.1.5`.
 - The POM's `<scm>` section names the public GitHub repository in valid SCM URLs.

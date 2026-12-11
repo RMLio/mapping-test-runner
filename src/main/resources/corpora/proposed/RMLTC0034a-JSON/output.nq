@@ -1,1 +1,2 @@
-<http://example.com/s> <http://example.com/p> "v" .
+<http://example.com/c/9> <http://example.com/byId> <http://example.com/p/2> .
+<http://example.com/c/9> <http://example.com/byA> <http://example.com/p/1> .

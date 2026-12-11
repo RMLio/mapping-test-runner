@@ -1,13 +1,7 @@
 # rml-io at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-io
-source: {repo: https://github.com/kg-construct/rml-io, commit: 0cb26a245ca700d05d98bd1b6c3b88831cab5c2c, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-io, commit: dee0087c4f80451a4b5c25296140753a7133a439, path: test-cases}
 report-module: RML-IO
 cases:
-  RMLSTC0006a:
-    requires: [mysql]
-    adaptation:
-      files: adaptations/rml-io/RMLSTC0006a
-      reason: "the case names $CONNECTIONDSN, $USERNAME and $PASSWORD but no database; resource.sql seeds MySQL with Friends.csv"
-      issue: https://github.com/kg-construct/rml-io/pull/177
   RMLSTC0010a: {expected-error: "rer:UnparseableDataError"}
   RMLSTC0010b: {expected-error: "rer:UnparseableDataError"}
