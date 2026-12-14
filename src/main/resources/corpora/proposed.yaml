@@ -9,3 +9,4 @@ cases:
   RMLTC-CC-0013-GM: {expected-error: "rer:IncorrectTermType"}
   RMLLVTC0006i: {expected-error: "rer:OutOfSpec"}
   RMLLVTC0006j: {expected-error: "rer:OutOfSpec"}
+  RMLLVTC0012b: {expected-error: "rer:OutOfSpec"}
