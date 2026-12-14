@@ -9,7 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Every error case of the built-in corpora names the RER error class a correct engine reports (overlay key `expected-error`). An engine file can pass `{report_file}`, and for an engine that writes an RER report there, the report records whether it reported that class, without changing the outcome; `report --md` lists the mismatches.
-- The `proposed` corpus holds five rml-cc cases (a named head from a reference, members as IRIs and typed literals, a gather map as graph map, a Cartesian product with an empty set and empty lists allowed, the lists of a gather subject map in the graph of its graph map), five rml-lv cases (a view join without join condition, a join condition on a field of another join, a function-valued field, the IRIs of a view under the base IRI of the triples map that refers to it, and an error for a view whose IRIs triples maps with different base IRIs refer to), and an rml-core case (a blank node subject map that two triples maps share). `RMLTC0008d-JSON`, a referencing object map without join condition over another logical source, is an error case.
+- The `proposed` corpus holds five rml-cc cases (a named head from a reference with `rml:termType rml:IRI`, members as IRIs and typed literals, a gather map as graph map, a Cartesian product with an empty set and empty lists allowed, the lists of a gather subject map in the graph of its graph map), five rml-lv cases (a view join without join condition, a join condition on a field of another join, a function-valued field, the IRIs of a view under the base IRI of the triples map that refers to it, and an error for a view whose IRIs triples maps with different base IRIs refer to), and an rml-core case (a blank node subject map that two triples maps share). `RMLTC0008d-JSON`, a referencing object map without join condition over another logical source, is an error case. Six cases on the base IRI:
+  - `RMLTC0026e-JSON`: without any base IRI, a relative IRI takes `http://example.org/`.
+  - `RMLTC0026f-JSON`: the relative subject of a joined parent triples map takes the parent's base IRI.
+  - `RMLFNMLTC0013-CSV`: a relative IRI output of a function takes the triples map's base IRI.
+  - `RMLLVTC0012c`: the IRIs of the parent view of a view join take the base IRI of the triples map that reads the child view.
+  - `RMLLVTC0012d`: the IRIs of an inner view take the base IRI of the triples map that reads the outer view.
+  - `RMLLVTC0012e`: the IRIs of the view of a parent triples map take the parent's base IRI.
 
 ### Changed
 - rml-io-registry's eight SQL double cases (`RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t`, `0006w`) are adapted to the canonical `xsd:double` forms that RML-Core says an engine SHOULD give, such as `2.0E1` and `1.65E0`.

@@ -18,6 +18,7 @@
         rml:predicate ex:with ;
         rml:objectMap [
             rml:reference "$.id" ;
+            rml:termType rml:IRI ;
             rml:gather ( [ rml:reference "$.values.*" ; ] ) ;
             rml:gatherAs rdf:List ;
         ] ;
