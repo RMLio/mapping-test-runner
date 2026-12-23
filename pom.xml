@@ -211,7 +211,8 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
             </plugin>
-            <!-- The released jar is the runnable, shaded jar. -->
+            <!-- The runnable, shaded jar is mapping-test-runner-<version>-all.jar, a GitHub release asset.
+             The plain jar stays the Maven artifact, with its dependencies in the pom. -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
@@ -223,6 +224,8 @@
                             <goal>shade</goal>
                         </goals>
                         <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <outputFile>${project.build.directory}/${project.artifactId}-${project.version}-all.jar</outputFile>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>be.ugent.idlab.knows.mtr.Main</mainClass>

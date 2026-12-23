@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `RMLLVTC0012e`: the IRIs of the view of a parent triples map take the parent's base IRI.
 
 ### Changed
+- **Breaking:** the Maven artifact is the plain jar, with its dependencies in the pom; the runnable jar is `mapping-test-runner-<version>-all.jar`, a GitHub release asset.
+- `bump-version.sh` stops on a `-SNAPSHOT` dependency.
 - rml-io-registry's eight SQL double cases (`RMLIOREGTC0004o`, `0004t`, `0004w`, `0005o`, `0005t`, `0005w`, `0006t`, `0006w`) are adapted to the canonical `xsd:double` forms that RML-Core says an engine SHOULD give, such as `2.0E1` and `1.65E0`.
 - `RMLTC0030c-JSON`'s and `RMLTC0030e-JSON`'s join constants are adapted to the number `100`, since join values compare as SPARQL's `=` does and the JSON number 100 never equals the string `"100"`.
 - rml-core is pinned at upstream `main` of 2026-12 (new cases `RMLTC0027c-JSON`, `0027d-JSON`, `0032a`-`0032d`, `0033a-JSON`), rml-io and rml-io-registry at their `main` as well; the adaptations of `RMLTC0027b-JSON`, `RMLSTC0006a` and `RMLIOREGTC0012i` are removed, since upstream fixed them.

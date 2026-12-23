@@ -108,7 +108,7 @@ Design choices:
 - `mvn test -Dtest=DatabaseTest,KafkaTest -Dmtr.docker=true` also starts the three databases and the Kafka broker in Docker, seeds the databases the way the io-registry cases do, and feeds Kafka the way a stream case does. It pulls about 2.5 GB of images the first time, so it runs only on request: after a change to `Database` or `Kafka`, and before a release.
 - `mvn compile spotbugs:check` runs SpotBugs with `spotbugs-exclude.xml`. The excluded patterns are `EI_EXPOSE_REP` and `EI_EXPOSE_REP2` (records of immutable values) and `URF_UNREAD_FIELD` in `RunCommand` (picocli fills the option fields that start with a collection). No formatter is configured.
 - `mvn -Prelease verify -DskipTests -Dgpg.skip` builds what a release deploys: the jar, the sources jar and the Javadoc jar. `mvn -Prelease javadoc:javadoc` is the Javadoc check of CI.
-- The shade plugin replaces the main artifact by the shaded jar (`Main-Class` is `be.ugent.idlab.knows.mtr.Main`, `Multi-Release: true`, service files merged). A leftover `target/*-shaded.jar` is a build copy, which is not deployed. The deployed `pom.xml` is the dependency-reduced pom.
+- The shade plugin writes the runnable jar `target/mapping-test-runner-<version>-all.jar` (`Main-Class` is `be.ugent.idlab.knows.mtr.Main`, `Multi-Release: true`, service files merged) and leaves the main artifact, the plain jar, alone. The deployed `pom.xml` lists the dependencies.
 - Tests: `DatasetComparatorTest` (one test per comparison rule) and `RdfFilesTest` (every syntax, media types, compression) cover `compare`; `CorpusTest` covers the readers, including the upstream mistakes; `RequirementsTest` the derivation of services; `CorporaTest` the built-in overlays and `fetch`, against an HTTP server in the test that serves a GitHub-style archive; `CaseRunnerServicesTest` the reservation, seeding and placeholders with a stand-in database; `StreamCaseTest` the stream cases against the WebSocket server, with the fake engine as the stream job; `CommandAdapterTest`, `ExpectationsTest` and `ReportRenderingTest` cover their packages; `CommandLineTest` covers the exit statuses of the small commands; `RunCommandTest` runs `mtr run` on a corpus built in a temporary folder, with `FakeEngine`.
 - `FakeEngine` (test sources) is an engine whose mapping is a script of directives (and `#` comments) (copy a file to the default output, write logical targets, fail, sleep, leave an `.inprogress` file, listen to a WebSocket server). The tests launch it through a command adapter file, with the JVM and the class folder of the running test as variables. `Fixture` writes small corpora.
 - The build runs on Windows and Linux. `.gitattributes` keeps LF line endings in the repository.
@@ -359,7 +359,7 @@ project: a check that `CHANGELOG.md` changed, and a Javadoc check (`mvn javadoc:
 templates runs on tags. `.m2/settings.xml` takes the Maven Central credentials from the CI variables
 `MAVEN_REPO_USER` and `MAVEN_REPO_PASS`; the job imports the signing key from `GPG_SECRET_KEY`.
 
-A conformance job in an engine's repository downloads the runner jar of a released version from Maven Central and runs
+A conformance job in an engine's repository downloads the runner jar of a released version (from Maven Central up to 0.1.4, from the GitHub release after) and runs
 `mtr run` on the engine's own jar with `--set`, then `mtr report --junit` for GitLab's test report. It sets `MTR_CACHE`
 to a cached folder in the project, and runs with Docker-in-Docker (`DOCKER_HOST`) for the database cases.
 
@@ -367,10 +367,11 @@ to a cached folder in the project, and runs with Docker-in-Docker (`DOCKER_HOST`
 
 Step-by-step instructions are in [RELEASE.md](RELEASE.md); this section explains the tooling.
 
-The release is the runnable jar. The `release` profile in `pom.xml` adds the `central-publishing-maven-plugin`
+The `release` profile in `pom.xml` adds the `central-publishing-maven-plugin`
 (publishing id `central`, automatic publication), the sources jar, the Javadoc jar and GPG signing with the maintainers'
-key. The project artifact is the shaded jar, so the file on Maven Central, `mapping-test-runner-<version>.jar`, runs with
-`java -jar`.
+key. Maven Central gets the plain jar, with its dependencies in the pom. The runnable jar,
+`mapping-test-runner-<version>-all.jar`, is the asset of the GitHub release, which the `Github-Release` job of ci-templates
+creates on a tag, running `build-release.sh`. `bump-version.sh` checks that no dependency is a `-SNAPSHOT` before it commits.
 
 `bump-version.sh` accepts a version `X.Y.Z` or `testrelease-*` and stops on any other format. It sets the version in
 `pom.xml`, rewrites the `<version>…</version>` line of the Maven snippet in `README.md` (which therefore holds exactly one

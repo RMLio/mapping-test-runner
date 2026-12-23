@@ -8,6 +8,7 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 - bash (Git Bash on Windows), Maven, Java 21 or later, and `changefrog` (`npm install -g changefrog`), which writes the version section of `CHANGELOG.md`.
 - Push access to `origin` (https://gitlab.ilabt.imec.be/rml/util/mapping-test-runner).
 - You are on `development`, up to date with `origin/development`, with a clean working tree.
+- The dependencies are releases, not `-SNAPSHOT`s: `bump-version.sh` stops otherwise.
 - The tests pass: `mvn verify` (see HANDBOOK, Build and test).
 - `## Unreleased` in `CHANGELOG.md` lists everything since the last release.
 - Pick the version (`X.Y.Z`) with [Semantic Versioning](https://semver.org/). `pom.xml` holds the next patch as `<version>-SNAPSHOT`: release that patch, or a higher minor or major version when the changelog has new features or breaking changes.
@@ -15,17 +16,17 @@ Step-by-step instructions for publishing a release. [HANDBOOK.md](HANDBOOK.md) (
 ## Release
 
 1. Run `./bump-version.sh <version>` and answer `y` to both questions. The script
-   - sets the version in `pom.xml` and the version in `README.md`;
+   - sets the version in `pom.xml` and the version in `README.md`, and stops on a `-SNAPSHOT` dependency;
    - turns `## Unreleased` into the version section of `CHANGELOG.md`;
    - commits "Update version to <version>", pushes `development`, and creates and pushes the tag `v<version>`;
    - moves `pom.xml` to the next patch `-SNAPSHOT`, and commits and pushes "Prepare for next development cycle".
 2. Move `main` to the release: `git push origin v<version>^{commit}:main`. `main` always points at the latest release; the push succeeds only as a fast-forward.
-3. The tag pipeline (https://gitlab.ilabt.imec.be/rml/util/mapping-test-runner/-/pipelines) runs the `Maven Central Deployment` job, which builds the release with the `release` Maven profile, signs it and deploys it to Maven Central. The runnable jar appears at https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/<version>/mapping-test-runner-<version>.jar (this can take up to an hour).
+3. The tag pipeline (https://gitlab.ilabt.imec.be/rml/util/mapping-test-runner/-/pipelines) runs the `Maven Central Deployment` job, which builds the release with the `release` Maven profile, signs it and deploys it to Maven Central. The plain jar appears at https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/<version>/ (this can take up to an hour). The `Github Release` job builds the runnable jar and attaches it to the GitHub release: https://github.com/RMLio/mapping-test-runner/releases/download/v<version>/mapping-test-runner-<version>-all.jar.
 
 ## After the release
 
 - GitLab mirrors the branches and tags to GitHub (https://github.com/RMLio/mapping-test-runner); check that the tag is there.
-- Download the jar from Maven Central and check it: `java -jar mapping-test-runner-<version>.jar --version` prints `mtr <version>`.
+- Download the runnable jar from the GitHub release and check it: `java -jar mapping-test-runner-<version>-all.jar --version` prints `mtr <version>`.
 - Update the consumers: the conformance job of each engine names the runner version it downloads. Set it to the new release, one MR per repo.
 
 ## When something goes wrong

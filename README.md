@@ -19,16 +19,18 @@ Java 21 or later and Maven are required.
 
     mvn verify
 
-The build produces one runnable jar, `target/mapping-test-runner-<version>.jar`, which contains all dependencies:
+The build produces one runnable jar, `target/mapping-test-runner-<version>-all.jar`, which contains all dependencies:
 
-    java -jar target/mapping-test-runner-<version>.jar --help
+    java -jar target/mapping-test-runner-<version>-all.jar --help
 
-Released versions are on Maven Central. The jar of a release is
-`https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/$MTR_VERSION/mapping-test-runner-$MTR_VERSION.jar`:
+The runnable jar of a release is a GitHub release asset,
+`https://github.com/RMLio/mapping-test-runner/releases/download/v$MTR_VERSION/mapping-test-runner-$MTR_VERSION-all.jar`:
 
-    curl -fLO https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/$MTR_VERSION/mapping-test-runner-$MTR_VERSION.jar
-    java -jar mapping-test-runner-$MTR_VERSION.jar run --engine engines/rmlmapper.yaml --set jar=rmlmapper.jar --corpus rml-core
+    curl -fLO https://github.com/RMLio/mapping-test-runner/releases/download/v$MTR_VERSION/mapping-test-runner-$MTR_VERSION-all.jar
+    java -jar mapping-test-runner-$MTR_VERSION-all.jar run --engine engines/rmlmapper.yaml --set jar=rmlmapper.jar --corpus rml-core
 
+Up to version 0.1.4, the jar on Maven Central is the runnable one: `https://repo1.maven.org/maven2/be/ugent/idlab/knows/mapping-test-runner/$MTR_VERSION/mapping-test-runner-$MTR_VERSION.jar`.
+From then on, the jar on Maven Central is the plain one, with its dependencies in the pom.
 The Maven coordinates of the runner are:
 
 ```xml
@@ -41,7 +43,7 @@ The Maven coordinates of the runner are:
 
 ## Commands
 
-The examples write `mtr` for `java -jar mapping-test-runner-<version>.jar`.
+The examples write `mtr` for `java -jar mapping-test-runner-<version>-all.jar`.
 
 ```sh
 mtr fetch [rml-core ...] [--cache dir]
