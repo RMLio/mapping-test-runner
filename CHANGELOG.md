@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+## [0.2.0] - 2026-12-23
+
 ### Added
 - Every error case of the built-in corpora names the RER error class a correct engine reports (overlay key `expected-error`). An engine file can pass `{report_file}`, and for an engine that writes an RER report there, the report records whether it reported that class, without changing the outcome; `report --md` lists the mismatches.
 - The `proposed` corpus holds five rml-cc cases (a named head from a reference with `rml:termType rml:IRI`, members as IRIs and typed literals, a gather map as graph map, a Cartesian product with an empty set and empty lists allowed, the lists of a gather subject map in the graph of its graph map), five rml-lv cases (a view join without join condition, a join condition on a field of another join, a function-valued field, the IRIs of a view under the base IRI of the triples map that refers to it, and an error for a view whose IRIs triples maps with different base IRIs refer to). `RMLTC0008d-JSON`, a referencing object map without join condition over another logical source, is an error case. Six cases on the base IRI:
@@ -90,6 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Outcomes (`passed`, `failed`, `error`, `no-error`, `timeout`, `skipped`, `inapplicable`), error cases, expectations in `expected-results.csv` with regressions and unexpected passes, and the renderings of a report: `mtr report --md` and `--junit`, `mtr diff`, `mtr compare` and `mtr export` (implementation-report CSV).
 - Release tooling and CI: a runnable jar on Maven Central through the `release` profile, `RELEASE.md`, `bump-version.sh`, and a GitLab pipeline with the changelog and Javadoc checks and the test job.
 
+[0.2.0]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.4...v0.2.0
 [0.1.4]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/RMLio/mapping-test-runner/compare/v0.1.1...v0.1.2
