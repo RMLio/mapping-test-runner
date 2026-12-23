@@ -139,7 +139,7 @@ When the overlay names the case's [RER](https://w3id.org/dre/rer) error class an
 | `rml-cc` | [kg-construct/rml-cc](https://github.com/kg-construct/rml-cc) | RML-CC |
 | `rml-lv` | [kg-construct/rml-lv](https://github.com/kg-construct/rml-lv) | RML-LV |
 | `rml-star` | [kg-construct/rml-star](https://github.com/kg-construct/rml-star) | no |
-| `proposed` | cases proposed upstream, in the runner's jar, for rml-core, rml-io, rml-io-registry, rml-fnml and rml-lv | no |
+| `proposed` | cases proposed upstream, in the runner's jar, for rml-core, rml-io-registry, rml-fnml, rml-lv and rml-cc | no |
 
 Each kg-construct corpus is an [overlay](#overlay) in the runner's jar whose `source` pins the suite at a commit, so a runner
 version pins its corpora. `mtr fetch` downloads the suite's archive at that commit and keeps its `test-cases` folder in

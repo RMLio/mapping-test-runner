@@ -1,6 +1,6 @@
 # rml-core at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-core
-source: {repo: https://github.com/kg-construct/rml-core, commit: c36a9afd65681d25a2c3d97ea5d9e01a748def99, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-core, commit: de2b55d842acef4f5c0546ec74cd36a46e2acb79, path: test-cases}
 report-module: RML-Core
 cases:
   RMLTC0027b-JSON:
@@ -30,3 +30,5 @@ cases:
   RMLTC0023e-JSON: {expected-error: "rer:RDFMappingSyntaxError"}
   RMLTC0024a-JSON: {expected-error: "rer:IncorrectTermType"}
   RMLTC0025b-JSON: {expected-error: "rer:TypeConversionError"}
+  RMLTC0032b: {expected-error: "rer:OutOfSpec"}
+  RMLTC0032c: {expected-error: "rer:OutOfSpec"}

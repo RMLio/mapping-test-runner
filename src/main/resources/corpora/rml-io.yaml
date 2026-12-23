@@ -1,7 +1,13 @@
 # rml-io at a pinned commit. Requirements are derived from the mappings; the entries below add what cannot be.
 name: rml-io
-source: {repo: https://github.com/kg-construct/rml-io, commit: dee0087c4f80451a4b5c25296140753a7133a439, path: test-cases}
+source: {repo: https://github.com/kg-construct/rml-io, commit: ba6bf340b36068618a43351137396c6792792b50, path: test-cases}
 report-module: RML-IO
 cases:
   RMLSTC0010a: {expected-error: "rer:UnparseableDataError"}
   RMLSTC0010b: {expected-error: "rer:UnparseableDataError"}
+  RMLSTC0003:
+    adaptation:
+      files: adaptations/rml-io/RMLSTC0003
+      reason: "the five foaf:age lines of the expected output lack their closing ' .', so it is not valid N-Quads; the adapted output ends them"
+      issue: https://github.com/kg-construct/rml-io/pull/191
+  RMLTTC0004h: {expected-error: "rer:OutOfSpec"}

@@ -160,6 +160,7 @@ Choices per corpus (the overlays say what upstream lacks; everything else is der
   so their adaptations make the constant the number `100`; the expected outputs stay.
 - `rml-io-registry` `RMLIOREGTC0008a` expects the JSON integers of `Friends.json` as plain literals, where the natural mapping gives `xsd:integer`, as `RMLIOREGTC0007a`'s output does for the same data;
   its adaptation types them.
+- `rml-io` `RMLSTC0003` expects five `foaf:age` lines without their closing ` .`, which no N-Quads parser reads; its adaptation ends them.
 - `rml-io-registry` `RMLIOREGTC0006h` is deferred, because no engine can pass it: it expects an error that SQL Server's case-insensitive default collation does not raise.
 - An adaptation names its upstream pull request or issue (`issue`) once it is opened, and is deleted once the pin moves past the fix; a deferral names it in its reason.
 - The upstream mistakes that need no overlay entry, because the runner tolerates them: `RMLIOREGTC0006c` is an error case that also names an output (judged by the error flag); rml-cc's remote `input1` describes an input, which the runner copies without reading its metadata.
