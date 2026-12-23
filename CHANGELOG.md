@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+- `central-publishing-maven-plugin` is 0.12.0, which builds a bundle that Central accepts under Maven 3.10.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
